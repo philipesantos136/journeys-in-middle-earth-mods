@@ -22,7 +22,7 @@ namespace JimeMods
         {
             harmony = new Harmony(PluginGuid);
             // PatchAll percorre somente este assembly: aplicar patches alheios duplicaria os
-            // deles. Sem classes [HarmonyPatch] ainda (proximas tarefas), e um no-op seguro.
+            // deles. Hoje aplica o menu Mods (src/ModsMenu.cs).
             harmony.PatchAll(Assembly.GetExecutingAssembly());
             Logger.LogInfo(DescribeToggleState());
         }

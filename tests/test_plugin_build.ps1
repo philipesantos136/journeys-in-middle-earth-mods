@@ -19,7 +19,13 @@ try {
     if ($LASTEXITCODE -eq 0 -or ($lines -join ' ') -notmatch 'BepInEx') { throw "Expected actionable missing BepInEx error, got: $lines" }
     if ((Get-FileHash -LiteralPath $original).Hash -ne $before) { throw 'Plugin builder modified the game assembly' }
     if (@(Get-ChildItem -LiteralPath $tmp -Filter 'JimeMods.dll' -Recurse).Count) { throw 'Failed build published a plugin' }
-    Write-Output 'Plugin build preflight: PASS'
+    $invalidGame = Join-Path $tmp 'no managed'
+    New-Item -ItemType Directory -Path $invalidGame | Out-Null
+    $invalidOutput = Join-Path $tmp 'invalid output'
+    $lines = & powershell -NoProfile -ExecutionPolicy Bypass -File $builder -GamePath $invalidGame -OutputPath $invalidOutput 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -eq 0 -or ($lines -join ' ') -notmatch 'Managed') { throw "Expected actionable missing Managed error, got: $lines" }
+    if (Test-Path -LiteralPath $invalidOutput) { throw 'Invalid input created the output directory' }
+    Write-Output 'Plugin build preflight: PASS (missing BepInEx and Managed; game assembly unchanged)'
 } finally {
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
 }
