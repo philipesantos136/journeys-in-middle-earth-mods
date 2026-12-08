@@ -8,9 +8,9 @@ using UnityEngine;
 namespace JimeMods
 {
     /// <summary>
-    /// Botao "Mods" no menu principal (ADR 001), clonado de um botao nativo do menu e
-    /// posicionado de forma espelhada no lado direito da tela para nao colidir com
-    /// "DLC Disponivel!", a engrenagem superior direita ou os logos inferiores.
+    /// Botao "Mods" no menu principal (ADR 001), clonado de um botao nativo do menu,
+    /// posicionado de forma espelhada no lado direito da tela e animado em sincronia
+    /// com os botoes originais (escondido na abertura e deslizando da direita).
     /// </summary>
     [HarmonyPatch(typeof(StartUpMenuController), "Show")]
     public static class StartUpMenuPatch
@@ -19,6 +19,10 @@ namespace JimeMods
         public const string ButtonObjectName = "JimeMods_ModsButton";
 
         public static event Action ModsButtonClicked;
+
+        private static StartUpMenuController activeController;
+        private static GameObject activeModsButton;
+        private static Vector3 restingPosition = new Vector3(490f, 75f, 0f);
 
         public static void Postfix(StartUpMenuController __instance)
         {
@@ -42,41 +46,33 @@ namespace JimeMods
                 return null;
             }
 
+            restingPosition = ComputeRightPosition(controller.transform, anchor);
+            activeController = controller;
+
             Transform existing = controller.transform.Find(ButtonObjectName);
             GameObject button;
             if (existing == null)
             {
-                button = CreateClonedButton(controller.transform, templateElement.gameObject, anchor);
+                button = CreateClonedButton(controller.transform, templateElement.gameObject);
             }
             else
             {
                 button = existing.gameObject;
-                PositionButtonOnRight(button, controller.transform, anchor);
+                button.transform.localScale = Vector3.one;
+                button.transform.localPosition = restingPosition;
             }
 
-            ModsButtonVisibilitySync sync = controller.GetComponent<ModsButtonVisibilitySync>();
-            if (sync == null)
-            {
-                sync = controller.gameObject.AddComponent<ModsButtonVisibilitySync>();
-            }
-            sync.Initialize(anchor.gameObject, button);
-
-            button.SetActive(anchor.gameObject.activeSelf);
+            activeModsButton = button;
+            // Inicia oculto ate ButtonsVisibility(true) ou CoroutineAnimateButtons deslizar os botoes.
+            button.SetActive(false);
             return button;
         }
 
-        private static GameObject CreateClonedButton(Transform titleMenuTransform, GameObject templateGo, SlidingElement anchor)
+        private static GameObject CreateClonedButton(Transform titleMenuTransform, GameObject templateGo)
         {
             GameObject clone = UnityEngine.Object.Instantiate(templateGo, titleMenuTransform, false);
             clone.name = ButtonObjectName;
             clone.layer = titleMenuTransform.gameObject.layer;
-
-            // Remove comportamento de slide/animacao do botao clonado para manter posicao fixa a direita.
-            SlidingElement sliding = clone.GetComponent<SlidingElement>();
-            if (sliding != null)
-            {
-                UnityEngine.Object.Destroy(sliding);
-            }
 
             // Remove qualquer badge de DLC caso o fallback tenha sido Button_NewCampaign.
             Transform dlcBadge = clone.transform.Find("Sprite_DLC_Available");
@@ -125,11 +121,12 @@ namespace JimeMods
                 collider.enabled = true;
             }
 
-            PositionButtonOnRight(clone, titleMenuTransform, anchor);
+            clone.transform.localScale = Vector3.one;
+            clone.transform.localPosition = restingPosition;
             return clone;
         }
 
-        private static void PositionButtonOnRight(GameObject button, Transform titleMenuTransform, SlidingElement anchor)
+        private static Vector3 ComputeRightPosition(Transform titleMenuTransform, SlidingElement anchor)
         {
             float rightX = 490f;
             float topY = 75f;
@@ -150,8 +147,7 @@ namespace JimeMods
                 topY = anchor.transform.localPosition.y;
             }
 
-            button.transform.localScale = Vector3.one;
-            button.transform.localPosition = new Vector3(rightX, topY, 0f);
+            return new Vector3(rightX, topY, 0f);
         }
 
         private static void OnModsButtonClicked()
@@ -167,34 +163,41 @@ namespace JimeMods
                 handler();
             }
         }
-    }
 
-    /// <summary>
-    /// Sincroniza a visibilidade do botao Mods com o primeiro botao nativo do menu,
-    /// garantindo que ele suma durante animacoes de entrada, transicoes e submenus.
-    /// </summary>
-    public sealed class ModsButtonVisibilitySync : MonoBehaviour
-    {
-        private GameObject anchorButton;
-        private GameObject modsButton;
-
-        public void Initialize(GameObject anchor, GameObject target)
+        [HarmonyPatch(typeof(StartUpMenuController), "ButtonsVisibility")]
+        public static class ButtonsVisibilityPatch
         {
-            anchorButton = anchor;
-            modsButton = target;
+            public static void Postfix(StartUpMenuController __instance, bool show)
+            {
+                if (__instance == activeController && activeModsButton != null)
+                {
+                    activeModsButton.transform.localPosition = restingPosition;
+                    activeModsButton.SetActive(show);
+                }
+            }
         }
 
-        private void LateUpdate()
+        [HarmonyPatch(typeof(SlidingElement), "SlidingInAnimation")]
+        public static class SlidingInSyncPatch
         {
-            if (anchorButton == null || modsButton == null)
+            public static void Postfix(SlidingElement __instance, bool farther)
             {
-                return;
-            }
+                if (activeController == null || activeModsButton == null ||
+                    activeController.MenuButtons == null || activeController.MenuButtons.Length == 0)
+                {
+                    return;
+                }
 
-            bool shouldBeVisible = anchorButton.activeSelf;
-            if (modsButton.activeSelf != shouldBeVisible)
-            {
-                modsButton.SetActive(shouldBeVisible);
+                if (__instance == activeController.MenuButtons[0])
+                {
+                    SlidingElement modsSliding = activeModsButton.GetComponent<SlidingElement>();
+                    if (modsSliding != null && modsSliding != __instance)
+                    {
+                        activeModsButton.transform.localPosition = restingPosition;
+                        activeModsButton.SetActive(true);
+                        activeController.StartCoroutine(modsSliding.SlidingInAnimation(new Vector3(-300f, 0f, 0f), farther));
+                    }
+                }
             }
         }
     }

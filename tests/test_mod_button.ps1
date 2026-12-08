@@ -16,15 +16,17 @@ function Assert-True($condition, $message) {
 Assert-True ($pluginSrc -match 'OnApplicationQuit') 'Plugin.cs must track OnApplicationQuit'
 Assert-True ($pluginSrc -match 'if\s*\(\s*!isQuitting\s*\)\s*\{\s*harmony\.UnpatchSelf\(\);') 'Plugin.cs must guard harmony.UnpatchSelf() with !isQuitting'
 
-# 2. ModsMenu.cs: clone de botao nativo alinhado a direita sem alterar o botao original
+# 2. ModsMenu.cs: clone de botao nativo alinhado a direita e animacao de entrada nativa
 Assert-True ($modsMenuSrc -match '\[HarmonyPatch\(typeof\(StartUpMenuController\),\s*"Show"\)\]') 'ModsMenu.cs must patch StartUpMenuController.Show'
+Assert-True ($modsMenuSrc -match '\[HarmonyPatch\(typeof\(StartUpMenuController\),\s*"ButtonsVisibility"\)\]') 'ModsMenu.cs must patch StartUpMenuController.ButtonsVisibility'
+Assert-True ($modsMenuSrc -match '\[HarmonyPatch\(typeof\(SlidingElement\),\s*"SlidingInAnimation"\)\]') 'ModsMenu.cs must patch SlidingElement.SlidingInAnimation'
+Assert-True ($modsMenuSrc -match 'new Vector3\(-300f,\s*0f,\s*0f\)') 'ModsMenu.cs must slide in from the right edge'
 Assert-True ($modsMenuSrc -match 'UnityEngine\.Object\.Instantiate\(templateGo,\s*titleMenuTransform,\s*false\)') 'ModsMenu.cs must instantiate a clone of native menu button'
-Assert-True ($modsMenuSrc -match 'Destroy\(sliding\)') 'ModsMenu.cs must destroy SlidingElement on the clone'
 Assert-True ($modsMenuSrc -match 'Destroy\(localizers\[i\]\)') 'ModsMenu.cs must strip UILocalize from the clone'
 Assert-True ($modsMenuSrc -match 'Sprite_DLC_Available') 'ModsMenu.cs must remove Sprite_DLC_Available if cloned'
 Assert-True ($modsMenuSrc -match 'uiButton\.onClick\s*=\s*new List<EventDelegate>\(\);') 'ModsMenu.cs must isolate UIButton.onClick with a new List<EventDelegate>()'
 Assert-True ($modsMenuSrc -match 'Mathf\.Abs\(') 'ModsMenu.cs must mirror menu X coordinate to the right edge'
-Assert-True ($modsMenuSrc -match 'ModsButtonVisibilitySync') 'ModsMenu.cs must sync visibility with native anchor button'
+Assert-True ($modsMenuSrc -match 'button\.SetActive\(false\)') 'ModsMenu.cs must keep Mods button hidden until ButtonsVisibility/SlidingInAnimation'
 
 # 3. JimeMods.csproj: referencia UnityEngine.PhysicsModule sem copiar DLLs proprietarias
 Assert-True ($csprojSrc -match 'UnityEngine\.PhysicsModule') 'JimeMods.csproj must reference UnityEngine.PhysicsModule'
@@ -42,4 +44,4 @@ if ((Test-Path $bepCore) -and (Test-Path $managed)) {
     Remove-Item $outDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-Write-Output 'Mod button & shutdown guard: PASS'
+Write-Output 'Mod button & animation sync: PASS'

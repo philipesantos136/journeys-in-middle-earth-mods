@@ -24,6 +24,10 @@ Assert-True ($modalSrc -match 'toggle\.onChange\s*=\s*new List<EventDelegate>\(\
 Assert-True ($modalSrc -match 'Toggle_Radagast' -and $modalSrc -match 'Toggle_SevenPlayers') 'ModsModal.cs must expose Radagast and SevenPlayers toggles'
 Assert-True ($modalSrc -notmatch 'Hobbit') 'ModsModal.cs must not reference Hobbit campaign yet'
 
+# FeatureTogglePatches: nunca mutar __result in-place e reinicializar quando Radagast mudar
 Assert-True ($patchesSrc -match 'UserCollectionManager' -and $patchesSrc -match 'HeroSelectController') 'FeatureTogglePatches.cs must patch UserCollectionManager.GetHeroes and HeroSelectController.Initialize'
+Assert-True ($patchesSrc -notmatch '__result\.RemoveAt') 'FeatureTogglePatches.cs must not mutate __result in-place'
+Assert-True ($patchesSrc -match 'new List<HeroModel>') 'FeatureTogglePatches.cs must return a new filtered List<HeroModel>'
+Assert-True ($patchesSrc -match '_initialized') 'FeatureTogglePatches.cs must reset HeroSelectController._initialized when Radagast toggle changes'
 
 Write-Output 'Mod menu & native modal: PASS'
