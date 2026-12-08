@@ -6,8 +6,7 @@ namespace JimeMods
     public enum Feature
     {
         Radagast = 0,
-        SevenPlayers = 1,
-        Hobbit = 2
+        SevenPlayers = 1
     }
 
     public static class ModPreferences

@@ -12,7 +12,7 @@ namespace UnityEngine { public static class PlayerPrefs { public static int Flus
 Add-Type -TypeDefinition ($stub + "`n" + (Get-Content -Raw $source)) -WarningAction SilentlyContinue
 function Assert-Equal($actual, $expected, $label) { if ($actual -ne $expected) { throw "${label}: expected $expected; got $actual" } }
 $features = [Enum]::GetValues([JimeMods.Feature])
-Assert-Equal ($features -join ',') 'Radagast,SevenPlayers,Hobbit' 'Feature list'
+Assert-Equal ($features -join ',') 'Radagast,SevenPlayers' 'Feature list'
 foreach ($feature in $features) {
     Assert-Equal ([JimeMods.ModPreferences]::IsEnabled($feature)) $true "Default $feature"
     [JimeMods.ModPreferences]::SetEnabled($feature, $false)
@@ -20,6 +20,6 @@ foreach ($feature in $features) {
     [JimeMods.ModPreferences]::SetEnabled($feature, $true)
     Assert-Equal ([JimeMods.ModPreferences]::IsEnabled($feature)) $true "Re-enable $feature"
 }
-Assert-Equal ([FFGPlayerPrefs]::Values.Count) 3 'Independent persistent keys'
-Assert-Equal ([UnityEngine.PlayerPrefs]::Flushes) 6 'Flush after each change'
+Assert-Equal ([FFGPlayerPrefs]::Values.Count) 2 'Independent persistent keys'
+Assert-Equal ([UnityEngine.PlayerPrefs]::Flushes) 4 'Flush after each change'
 Write-Output 'Mod preferences: PASS'

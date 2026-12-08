@@ -20,15 +20,17 @@ namespace JimeMods
 
         private void Awake()
         {
+            ModsModal.Register();
             harmony = new Harmony(PluginGuid);
             // PatchAll percorre somente este assembly: aplicar patches alheios duplicaria os
-            // deles. Hoje aplica o menu Mods (src/ModsMenu.cs).
+            // deles.
             harmony.PatchAll(Assembly.GetExecutingAssembly());
             Logger.LogInfo(DescribeToggleState());
         }
 
         private void OnDestroy()
         {
+            ModsModal.Unregister();
             if (harmony == null)
             {
                 return;
@@ -47,8 +49,7 @@ namespace JimeMods
         {
             return PluginName + " " + PluginVersion + " carregado; " +
                 "Radagast=" + ModPreferences.IsEnabled(Feature.Radagast) + ", " +
-                "SevenPlayers=" + ModPreferences.IsEnabled(Feature.SevenPlayers) + ", " +
-                "Hobbit=" + ModPreferences.IsEnabled(Feature.Hobbit);
+                "SevenPlayers=" + ModPreferences.IsEnabled(Feature.SevenPlayers);
         }
     }
 }
