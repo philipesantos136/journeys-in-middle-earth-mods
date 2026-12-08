@@ -51,7 +51,8 @@ A pasta `docs/` é dividida por propósito, evitando numeração artificial em d
   * `hybrid-maps.md` — Arquitetura de mapas híbridos (Jornada + Batalha), eventos FSM e persistência.
   * `custom-campaigns.md` — Injeção dinâmica de campanhas, cutscenes e localização em runtime.
   * `map-tiles.md` — Catálogo e mapeamento de tiles de mapa e cenários.
-* `docs/adr/` — **ADRs curtas** apenas para decisões arquiteturais relevantes com trade-offs (`adr-XXX-titulo-curto.md`).
+* `docs/adr/` — **ADRs curtas** apenas para decisões arquiteturais relevantes com trade-offs (`adr-XXX-titulo-curto.md`):
+  * `adr-001-bepinex-harmony-patches.md` — Adoção de BepInEx + Harmony em `src/` para patches C# sem distribuir `Assembly-CSharp.dll`.
 
 ### Quando Criar, Atualizar ou Não Criar Documentação
 * **Atualizar guia ou referência existente:** sempre que mudar um procedimento, classe ou invariante já documentado (ex.: mudança nos scripts de injeção ou novos tiles).
