@@ -46,6 +46,7 @@ Este arquivo define as regras e padrões obrigatórios para o desenvolvimento e 
 A pasta `docs/` é dividida por propósito, evitando numeração artificial em documentos vivos:
 * `docs/guides/` — **Guias práticos** (como criar/injetar novos conteúdos):
   * `characters.md` — Estrutura de heróis, itens, skills e injeção em assets.
+  * `feature-toggles.md` — Padrão do Menu Mods, clonagem de UI nativa e Feature Toggles em runtime.
 * `docs/reference/` — **Referência técnica do jogo e sistemas do mod**:
   * `seven-players-scaling.md` — Escalonamento e expansão dinâmica de UI para até 7 jogadores.
   * `hybrid-maps.md` — Arquitetura de mapas híbridos (Jornada + Batalha), eventos FSM e persistência.

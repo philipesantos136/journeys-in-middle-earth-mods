@@ -15,3 +15,7 @@ As modificações em código C# (suporte a 7 jogadores, traduções dinâmicas d
 - **Zero código proprietário no repositório:** apenas o código dos patches criados pelo projeto fica versionado em `src/`.
 - **Maior resiliência a atualizações da Steam:** atualizações do jogo não sobrescrevem o código-fonte do mod, exigindo ajuste apenas se alguma assinatura de método patchado mudar.
 - **Compatibilidade com Feature Toggles:** cada patch do Harmony pode consultar diretamente as preferências do jogador (`FFGPlayerPrefs` / Menu Mods) antes de alterar o comportamento original.
+
+## Invariantes
+- **Shutdown do Unity:** nunca chamar `harmony.UnpatchSelf()` durante `OnApplicationQuit` / encerramento do `UnityPlayer` (pode causar access violation nativo ao desmontar o runtime Mono). Guardar `OnApplicationQuit()` com flag `isQuitting`.
+- **Listas em cache do jogo:** em patches `Postfix` que filtram listas retornadas pelo jogo (ex.: `UserCollectionManager.GetHeroes`), nunca mutar `__result` *in-place*; criar uma nova `List<T>` filtrada para que o toggle possa ser religado na mesma sessão.
