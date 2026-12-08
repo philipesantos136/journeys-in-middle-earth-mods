@@ -1,21 +1,29 @@
 $ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $pluginSrc = Get-Content -Raw (Join-Path $repoRoot 'src\Plugin.cs')
 $modalSrc = Get-Content -Raw (Join-Path $repoRoot 'src\ModsModal.cs')
 $patchesSrc = Get-Content -Raw (Join-Path $repoRoot 'src\FeatureTogglePatches.cs')
 
-if ($pluginSrc -notmatch 'ModsModal\.Register\(\)' -or $pluginSrc -notmatch 'ModsModal\.Unregister\(\)') {
-    throw 'Plugin.cs must register and unregister ModsModal.'
-}
-if ($modalSrc -notmatch 'Toggle_Radagast' -or $modalSrc -notmatch 'Toggle_SevenPlayers') {
-    throw 'ModsModal.cs must expose Radagast and SevenPlayers toggles.'
-}
-if ($modalSrc -match 'Hobbit') {
-    throw 'ModsModal.cs must not reference Hobbit campaign yet.'
-}
-if ($patchesSrc -notmatch 'UserCollectionManager' -or $patchesSrc -notmatch 'HeroSelectController') {
-    throw 'FeatureTogglePatches.cs must patch UserCollectionManager.GetHeroes and HeroSelectController.Initialize.'
+function Assert-True($condition, $message) {
+    if (-not $condition) {
+        throw "ASSERT FAILED: $message"
+    }
 }
 
-Write-Output 'Mod menu & feature toggle patches: PASS'
+Assert-True ($pluginSrc -match 'ModsModal\.Register\(\)' -and $pluginSrc -match 'ModsModal\.Unregister\(\)') 'Plugin.cs must register and unregister ModsModal'
+
+# Modal deve clonar a arte nativa de Panel_Options e Toggle_ShowZoomBar
+Assert-True ($modalSrc -match 'UIOptionsPage') 'ModsModal.cs must clone from UIOptionsPage (Panel_Options)'
+Assert-True ($modalSrc -match '"Options_BG"') 'ModsModal.cs must clone Options_BG frame'
+Assert-True ($modalSrc -match '"z_Darkening"') 'ModsModal.cs must clone z_Darkening backdrop'
+Assert-True ($modalSrc -match '"Label_Options"') 'ModsModal.cs must clone Label_Options title'
+Assert-True ($modalSrc -match '"Toggle_ShowZoomBar"') 'ModsModal.cs must clone Toggle_ShowZoomBar native checkbox'
+Assert-True ($modalSrc -match 'toggle\.onChange\s*=\s*new List<EventDelegate>\(\);') 'ModsModal.cs must isolate UIToggle.onChange list'
+Assert-True ($modalSrc -match 'Toggle_Radagast' -and $modalSrc -match 'Toggle_SevenPlayers') 'ModsModal.cs must expose Radagast and SevenPlayers toggles'
+Assert-True ($modalSrc -notmatch 'Hobbit') 'ModsModal.cs must not reference Hobbit campaign yet'
+
+Assert-True ($patchesSrc -match 'UserCollectionManager' -and $patchesSrc -match 'HeroSelectController') 'FeatureTogglePatches.cs must patch UserCollectionManager.GetHeroes and HeroSelectController.Initialize'
+
+Write-Output 'Mod menu & native modal: PASS'

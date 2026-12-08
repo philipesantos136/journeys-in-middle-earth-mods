@@ -82,12 +82,13 @@ $bepInExCore = Join-Path $ResolvedGamePath "BepInEx\core\BepInEx.dll"
 $buildScript = Join-Path $PSScriptRoot "build_runtime.ps1"
 if ((Test-Path $bepInExCore) -and (Test-Path $buildScript)) {
     Write-Host "Compilando e instalando plugin BepInEx (JimeMods.dll)..." -ForegroundColor Cyan
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $buildScript -GamePath $ResolvedGamePath
+    $buildOut = Join-Path $RepoRoot "tmp\build"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $buildScript -GamePath $ResolvedGamePath -OutputPath $buildOut
     if ($LASTEXITCODE -ne 0) {
         Write-Host "ERRO ao compilar JimeMods.dll." -ForegroundColor Red
         exit $LASTEXITCODE
     }
-    $compiledPlugin = Join-Path $RepoRoot "tmp\build\JimeMods.dll"
+    $compiledPlugin = Join-Path $buildOut "JimeMods.dll"
     if (Test-Path $compiledPlugin) {
         $pluginsDir = Join-Path $ResolvedGamePath "BepInEx\plugins"
         New-Item -ItemType Directory -Path $pluginsDir -Force | Out-Null

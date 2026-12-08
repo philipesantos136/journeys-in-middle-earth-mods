@@ -1,18 +1,20 @@
-using System;
+using System.Collections.Generic;
+using FFG.Common;
 using FFG.JIME;
 using UnityEngine;
 
 namespace JimeMods
 {
     /// <summary>
-    /// Janela modal nativa (NGUI) para ligar/desligar features do mod na tela inicial.
-    /// Herda camada, fonte, cores e depth dos rotulos originais do menu.
+    /// Janela modal nativa (NGUI) clonada de UIOptionsPage (Panel_Options), preservando
+    /// a moldura, escurecimento de fundo, fontes, checkboxes UIToggle e botao nativo do jogo.
     /// </summary>
     public static class ModsModal
     {
         public const string ModalObjectName = "JimeMods_ModsModal";
 
         private static bool registered;
+        private static GameObject cachedModal;
 
         public static void Register()
         {
@@ -51,208 +53,346 @@ namespace JimeMods
                 return null;
             }
 
-            Transform existing = controller.transform.Find(ModalObjectName);
-            if (existing != null)
+            if (cachedModal != null)
             {
-                bool nextState = !existing.gameObject.activeSelf;
-                existing.gameObject.SetActive(nextState);
+                bool nextState = !cachedModal.activeSelf;
+                cachedModal.SetActive(nextState);
                 if (nextState)
                 {
-                    RefreshLabels(existing.gameObject);
+                    RefreshToggles(cachedModal);
+                    PlayWindowSound(open: true);
                 }
-                return existing.gameObject;
+                else
+                {
+                    PlayWindowSound(open: false);
+                }
+                return cachedModal;
             }
 
-            GameObject modal = CreateModal(controller);
-            modal.SetActive(true);
-            return modal;
+            cachedModal = CreateModalFromOptionsPage(controller);
+            if (cachedModal != null)
+            {
+                cachedModal.SetActive(true);
+                RefreshToggles(cachedModal);
+                PlayWindowSound(open: true);
+            }
+            return cachedModal;
         }
 
-        private static GameObject CreateModal(StartUpMenuController controller)
+        public static void CloseModal()
         {
-            int layer = controller.gameObject.layer;
-            UILabel templateLabel = FindTemplateLabel(controller);
-            int baseDepth = templateLabel != null ? templateLabel.depth + 20 : 100;
+            if (cachedModal != null && cachedModal.activeSelf)
+            {
+                cachedModal.SetActive(false);
+                PlayWindowSound(open: false);
+            }
+        }
+
+        private static GameObject CreateModalFromOptionsPage(StartUpMenuController controller)
+        {
+            if (SingletonBehaviour<UI_Game>.Instance == null ||
+                SingletonBehaviour<UI_Game>.Instance.MenuPage == null ||
+                SingletonBehaviour<UI_Game>.Instance.MenuPage.OptionsPage == null)
+            {
+                return null;
+            }
+
+            UIOptionsPage optionsPage = SingletonBehaviour<UI_Game>.Instance.MenuPage.OptionsPage;
+            Transform rootParent = optionsPage.transform.parent != null ? optionsPage.transform.parent : controller.transform.parent;
+            int layer = optionsPage.gameObject.layer;
+
+            UIPanel optionsPanel = optionsPage.GetComponent<UIPanel>();
+            int modalPanelDepth = optionsPanel != null ? optionsPanel.depth + 5 : 50;
 
             GameObject modal = new GameObject(ModalObjectName);
             modal.layer = layer;
-            modal.transform.SetParent(controller.transform, false);
+            modal.transform.SetParent(rootParent, false);
+            modal.transform.localScale = Vector3.one;
             modal.transform.localPosition = Vector3.zero;
 
             UIPanel panel = modal.AddComponent<UIPanel>();
-            panel.depth = baseDepth;
+            panel.depth = modalPanelDepth;
 
-            // Fundo escuro semi-transparente cobrindo a tela para bloquear cliques atras do modal.
-            UITexture backdrop = CreateSolidBox(modal.transform, "Backdrop", layer, 2000, 1200, new Color(0f, 0f, 0f, 0.72f), baseDepth);
-            NGUITools.AddWidgetCollider(backdrop.gameObject);
+            // 1. Escurecimento de fundo clonado de Panel_Options/z_Darkening
+            Transform srcDarkening = optionsPage.transform.Find("z_Darkening");
+            if (srcDarkening != null)
+            {
+                GameObject darkening = UnityEngine.Object.Instantiate(srcDarkening.gameObject, modal.transform, false);
+                darkening.name = "z_Darkening";
+                darkening.SetActive(true);
+                UIButton darkBtn = darkening.GetComponent<UIButton>();
+                if (darkBtn != null)
+                {
+                    darkBtn.onClick = new List<EventDelegate>();
+                    darkBtn.onClick.Add(new EventDelegate(CloseModal));
+                }
+                UIEventListener darkListener = darkening.GetComponent<UIEventListener>();
+                if (darkListener != null)
+                {
+                    UnityEngine.Object.Destroy(darkListener);
+                }
+            }
 
-            // Caixa principal do modal com borda dourada discreta.
-            UITexture border = CreateSolidBox(modal.transform, "Border", layer, 548, 348, new Color(0.72f, 0.58f, 0.28f, 0.95f), baseDepth + 1);
-            CreateSolidBox(border.transform, "Background", layer, 540, 340, new Color(0.09f, 0.08f, 0.07f, 0.96f), baseDepth + 2);
+            // 2. Moldura principal clonada de Panel_Options/Options_BG
+            int bgDepth = 10;
+            Transform srcBg = optionsPage.transform.Find("Options_BG");
+            if (srcBg != null)
+            {
+                GameObject bg = UnityEngine.Object.Instantiate(srcBg.gameObject, modal.transform, false);
+                bg.name = "Options_BG";
+                bg.SetActive(true);
+                ClearAnchors(bg);
+                bg.transform.localScale = Vector3.one;
+                bg.transform.localPosition = Vector3.zero;
 
-            CreateLabel(modal.transform, "Title", "Mods", templateLabel, 480, 44, new Vector3(0f, 120f, 0f), baseDepth + 3, new Color(0.95f, 0.85f, 0.58f, 1f));
+                UIWidget bgWidget = bg.GetComponent<UIWidget>();
+                if (bgWidget != null)
+                {
+                    bgWidget.width = 600;
+                    bgWidget.height = 380;
+                    bgDepth = bgWidget.depth;
+                }
 
-            CreateToggleRow(modal.transform, "Toggle_Radagast", "Radagast, o Castanho", Feature.Radagast, templateLabel, new Vector3(0f, 40f, 0f), baseDepth + 3);
-            CreateToggleRow(modal.transform, "Toggle_SevenPlayers", "Suporte a 7 Jogadores", Feature.SevenPlayers, templateLabel, new Vector3(0f, -25f, 0f), baseDepth + 3);
+                BoxCollider bgCollider = bg.GetComponent<BoxCollider>();
+                if (bgCollider != null)
+                {
+                    bgCollider.size = new Vector3(600f, 380f, 0f);
+                }
+            }
 
-            CreateCloseButton(modal, templateLabel, baseDepth + 3);
+            // 3. Titulo clonado de Panel_Options/Label_Options
+            Transform srcTitle = optionsPage.transform.Find("Label_Options");
+            if (srcTitle != null)
+            {
+                GameObject title = UnityEngine.Object.Instantiate(srcTitle.gameObject, modal.transform, false);
+                title.name = "Label_Title";
+                title.SetActive(true);
+                ClearAnchors(title);
+                StripLocalizers(title);
+                title.transform.localScale = Vector3.one;
+                title.transform.localPosition = new Vector3(0f, 138f, 0f);
+
+                UILabel titleLabel = title.GetComponent<UILabel>();
+                if (titleLabel != null)
+                {
+                    titleLabel.text = "Mods";
+                    titleLabel.depth = bgDepth + 5;
+                }
+            }
+
+            // 4. Linhas de Toggle clonadas de Toggle_ShowZoomBar (e seu pai Label_ShowZoomBar)
+            Transform srcToggle = FindDescendant(optionsPage.transform, "Toggle_ShowZoomBar");
+            if (srcToggle != null && srcToggle.parent != null)
+            {
+                GameObject rowTemplate = srcToggle.parent.gameObject;
+                CreateToggleRow(modal.transform, rowTemplate, "Toggle_Radagast", "Radagast, o Castanho", Feature.Radagast, 40f, bgDepth + 5);
+                CreateToggleRow(modal.transform, rowTemplate, "Toggle_SevenPlayers", "Suporte a 7 Jogadores", Feature.SevenPlayers, -25f, bgDepth + 5);
+            }
+
+            // 5. Botao Fechar clonado de um botao nativo do menu principal
+            if (controller.MenuButtons != null && controller.MenuButtons.Length > 0)
+            {
+                SlidingElement btnTemplate = controller.MenuButtons.Length > 3 && controller.MenuButtons[3] != null
+                    ? controller.MenuButtons[3]
+                    : controller.MenuButtons[0];
+                if (btnTemplate != null)
+                {
+                    CreateCloseButton(modal.transform, btnTemplate.gameObject, bgDepth + 5);
+                }
+            }
+
             return modal;
         }
 
         private static void CreateToggleRow(
             Transform parent,
-            string name,
-            string displayName,
+            GameObject rowTemplate,
+            string rowName,
+            string displayText,
             Feature feature,
-            UILabel templateLabel,
-            Vector3 localPos,
-            int depth)
+            float posY,
+            int baseDepth)
         {
-            GameObject row = new GameObject(name);
-            row.layer = parent.gameObject.layer;
-            row.transform.SetParent(parent, false);
-            row.transform.localPosition = localPos;
+            GameObject row = UnityEngine.Object.Instantiate(rowTemplate, parent, false);
+            row.name = rowName;
+            row.SetActive(true);
+            ClearAnchors(row);
+            StripLocalizers(row);
 
-            UITexture rowBg = CreateSolidBox(row.transform, "RowBg", row.layer, 460, 46, new Color(0.16f, 0.14f, 0.12f, 0.95f), depth);
-            UILabel label = CreateLabel(row.transform, "Label", FormatToggleText(displayName, feature), templateLabel, 440, 40, Vector3.zero, depth + 1, Color.white);
+            row.transform.localScale = Vector3.one;
+            row.transform.localPosition = new Vector3(-210f, posY, 0f);
 
-            UIButton btn = row.AddComponent<UIButton>();
-            btn.tweenTarget = rowBg.gameObject;
-            NGUITools.AddWidgetCollider(rowBg.gameObject);
-
-            UIEventListener listener = UIEventListener.Get(rowBg.gameObject);
-            listener.onClick = delegate (GameObject go)
+            UILabel rowLabel = row.GetComponent<UILabel>();
+            if (rowLabel != null)
             {
-                bool next = !ModPreferences.IsEnabled(feature);
-                ModPreferences.SetEnabled(feature, next);
-                label.text = FormatToggleText(displayName, feature);
-            };
-        }
+                rowLabel.text = displayText;
+                rowLabel.width = 340;
+                rowLabel.depth = baseDepth;
+            }
 
-        private static void CreateCloseButton(GameObject modal, UILabel templateLabel, int depth)
-        {
-            GameObject btnGo = new GameObject("Button_Close");
-            btnGo.layer = modal.layer;
-            btnGo.transform.SetParent(modal.transform, false);
-            btnGo.transform.localPosition = new Vector3(0f, -110f, 0f);
-
-            UITexture bg = CreateSolidBox(btnGo.transform, "Bg", modal.layer, 180, 44, new Color(0.32f, 0.16f, 0.12f, 0.95f), depth);
-            CreateLabel(btnGo.transform, "Label", "Fechar", templateLabel, 170, 40, Vector3.zero, depth + 1, Color.white);
-
-            UIButton btn = btnGo.AddComponent<UIButton>();
-            btn.tweenTarget = bg.gameObject;
-            NGUITools.AddWidgetCollider(bg.gameObject);
-
-            UIEventListener listener = UIEventListener.Get(bg.gameObject);
-            listener.onClick = delegate (GameObject go)
+            UIToggle toggle = row.GetComponentInChildren<UIToggle>(true);
+            if (toggle != null)
             {
-                modal.SetActive(false);
-            };
+                ClearAnchors(toggle.gameObject);
+                toggle.transform.localPosition = new Vector3(380f, 0f, 0f);
+                toggle.group = 0;
+                toggle.optionCanBeNone = true;
+
+                bool initial = ModPreferences.IsEnabled(feature);
+                toggle.startsActive = initial;
+                toggle.onChange = new List<EventDelegate>();
+                toggle.Set(initial, notify: false);
+
+                UIEventListener oldListener = toggle.GetComponent<UIEventListener>();
+                if (oldListener != null)
+                {
+                    UnityEngine.Object.Destroy(oldListener);
+                }
+
+                UIWidget[] widgets = toggle.GetComponentsInChildren<UIWidget>(true);
+                for (int i = 0; i < widgets.Length; i++)
+                {
+                    if (widgets[i].depth <= baseDepth)
+                    {
+                        widgets[i].depth = baseDepth + 2 + i;
+                    }
+                }
+
+                UIToggle capturedToggle = toggle;
+                Feature capturedFeature = feature;
+                toggle.onChange.Add(new EventDelegate(delegate ()
+                {
+                    if (UIToggle.current == capturedToggle)
+                    {
+                        ModPreferences.SetEnabled(capturedFeature, capturedToggle.value);
+                    }
+                }));
+            }
         }
 
-        private static void RefreshLabels(GameObject modal)
+        private static void CreateCloseButton(Transform parent, GameObject templateGo, int baseDepth)
         {
-            UpdateRowLabel(modal.transform, "Toggle_Radagast", "Radagast, o Castanho", Feature.Radagast);
-            UpdateRowLabel(modal.transform, "Toggle_SevenPlayers", "Suporte a 7 Jogadores", Feature.SevenPlayers);
+            GameObject closeBtn = UnityEngine.Object.Instantiate(templateGo, parent, false);
+            closeBtn.name = "Button_Close";
+            closeBtn.SetActive(true);
+            ClearAnchors(closeBtn);
+            StripLocalizers(closeBtn);
+
+            SlidingElement sliding = closeBtn.GetComponent<SlidingElement>();
+            if (sliding != null)
+            {
+                UnityEngine.Object.Destroy(sliding);
+            }
+
+            Transform dlcBadge = closeBtn.transform.Find("Sprite_DLC_Available");
+            if (dlcBadge != null)
+            {
+                UnityEngine.Object.Destroy(dlcBadge.gameObject);
+            }
+
+            closeBtn.transform.localScale = Vector3.one;
+            closeBtn.transform.localPosition = new Vector3(0f, -128f, 0f);
+
+            UILabel label = closeBtn.GetComponentInChildren<UILabel>(true);
+            if (label != null)
+            {
+                label.text = "Fechar";
+            }
+
+            UIWidget[] widgets = closeBtn.GetComponentsInChildren<UIWidget>(true);
+            for (int i = 0; i < widgets.Length; i++)
+            {
+                if (widgets[i].depth <= baseDepth)
+                {
+                    widgets[i].depth = baseDepth + 2 + i;
+                }
+            }
+
+            UIButton uiButton = closeBtn.GetComponent<UIButton>();
+            if (uiButton != null)
+            {
+                uiButton.onClick = new List<EventDelegate>();
+                uiButton.onClick.Add(new EventDelegate(CloseModal));
+                uiButton.isEnabled = true;
+            }
+
+            UIEventListener oldListener = closeBtn.GetComponent<UIEventListener>();
+            if (oldListener != null)
+            {
+                UnityEngine.Object.Destroy(oldListener);
+            }
         }
 
-        private static void UpdateRowLabel(Transform root, string rowName, string displayName, Feature feature)
+        private static void RefreshToggles(GameObject modal)
+        {
+            RefreshRowToggle(modal.transform, "Toggle_Radagast", Feature.Radagast);
+            RefreshRowToggle(modal.transform, "Toggle_SevenPlayers", Feature.SevenPlayers);
+        }
+
+        private static void RefreshRowToggle(Transform root, string rowName, Feature feature)
         {
             Transform row = root.Find(rowName);
             if (row == null)
             {
                 return;
             }
-            Transform labelTf = row.Find("Label");
-            if (labelTf == null)
+            UIToggle toggle = row.GetComponentInChildren<UIToggle>(true);
+            if (toggle != null)
             {
-                return;
-            }
-            UILabel label = labelTf.GetComponent<UILabel>();
-            if (label != null)
-            {
-                label.text = FormatToggleText(displayName, feature);
+                toggle.Set(ModPreferences.IsEnabled(feature), notify: false);
             }
         }
 
-        private static string FormatToggleText(string displayName, Feature feature)
+        private static void ClearAnchors(GameObject go)
         {
-            return displayName + ": " + (ModPreferences.IsEnabled(feature) ? "[LIGADO]" : "[DESLIGADO]");
+            UIRect[] rects = go.GetComponentsInChildren<UIRect>(true);
+            for (int i = 0; i < rects.Length; i++)
+            {
+                rects[i].SetAnchor((Transform)null);
+            }
         }
 
-        private static UILabel FindTemplateLabel(StartUpMenuController controller)
+        private static void StripLocalizers(GameObject go)
         {
-            if (controller.MenuButtons == null)
+            UILocalize[] locs = go.GetComponentsInChildren<UILocalize>(true);
+            for (int i = 0; i < locs.Length; i++)
             {
-                return null;
+                UnityEngine.Object.Destroy(locs[i]);
             }
-            for (int i = 0; i < controller.MenuButtons.Length; i++)
+        }
+
+        private static Transform FindDescendant(Transform root, string targetName)
+        {
+            for (int i = 0; i < root.childCount; i++)
             {
-                if (controller.MenuButtons[i] != null)
+                Transform child = root.GetChild(i);
+                if (child.name == targetName)
                 {
-                    UILabel label = controller.MenuButtons[i].GetComponentInChildren<UILabel>();
-                    if (label != null)
-                    {
-                        return label;
-                    }
+                    return child;
+                }
+                Transform nested = FindDescendant(child, targetName);
+                if (nested != null)
+                {
+                    return nested;
                 }
             }
             return null;
         }
 
-        private static UITexture CreateSolidBox(Transform parent, string name, int layer, int width, int height, Color color, int depth)
+        private static void PlayWindowSound(bool open)
         {
-            GameObject go = new GameObject(name);
-            go.layer = layer;
-            go.transform.SetParent(parent, false);
-            UITexture tex = go.AddComponent<UITexture>();
-            tex.mainTexture = Texture2D.whiteTexture;
-            tex.width = width;
-            tex.height = height;
-            tex.color = color;
-            tex.depth = depth;
-            return tex;
-        }
-
-        private static UILabel CreateLabel(
-            Transform parent,
-            string name,
-            string text,
-            UILabel template,
-            int width,
-            int height,
-            Vector3 localPos,
-            int depth,
-            Color color)
-        {
-            GameObject go = new GameObject(name);
-            go.layer = parent.gameObject.layer;
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-
-            UILabel label = go.AddComponent<UILabel>();
-            if (template != null)
+            if (SingletonBehaviour<AudioController>.Instance == null)
             {
-                if (template.font != null)
-                {
-                    label.font = template.font;
-                }
-                else if (template.trueTypeFont != null)
-                {
-                    label.trueTypeFont = template.trueTypeFont;
-                }
-                if (template.fontSize > 0)
-                {
-                    label.fontSize = template.fontSize;
-                }
-                label.fontStyle = template.fontStyle;
+                return;
             }
-            label.text = text;
-            label.width = width;
-            label.height = height;
-            label.color = color;
-            label.depth = depth;
-            return label;
+            if (open)
+            {
+                SingletonBehaviour<AudioController>.Instance.PlayDefaultWindowOpen();
+            }
+            else
+            {
+                SingletonBehaviour<AudioController>.Instance.PlayDefaultButtonSound(next: false);
+            }
         }
     }
 }

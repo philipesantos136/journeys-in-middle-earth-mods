@@ -17,6 +17,7 @@ namespace JimeMods
         public const string PluginVersion = "0.1.0";
 
         private Harmony harmony;
+        private bool isQuitting;
 
         private void Awake()
         {
@@ -28,6 +29,11 @@ namespace JimeMods
             Logger.LogInfo(DescribeToggleState());
         }
 
+        private void OnApplicationQuit()
+        {
+            isQuitting = true;
+        }
+
         private void OnDestroy()
         {
             ModsModal.Unregister();
@@ -35,9 +41,12 @@ namespace JimeMods
             {
                 return;
             }
-            // UnpatchSelf remove so os patches desta instancia (o BepInEx 5 traz HarmonyX, em
-            // que Harmony.UnpatchAll(id) e obsoleto e poderia afetar outros plugins).
-            harmony.UnpatchSelf();
+            // Durante o encerramento do UnityPlayer, chamar UnpatchSelf() pode disparar access
+            // violation nativo ao restaurar metodos enquanto o runtime Mono esta sendo desmontado.
+            if (!isQuitting)
+            {
+                harmony.UnpatchSelf();
+            }
             harmony = null;
         }
 
