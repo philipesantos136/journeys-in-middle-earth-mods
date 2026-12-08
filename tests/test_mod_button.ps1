@@ -512,10 +512,10 @@ try {
         return $found
     }
 
-    # Um frame: o Unity chama LateUpdate de todo MonoBehaviour ativo. Nesta etapa o gancho do
-    # layout ainda esta vazio -- reposicionar por frame durante a animacao de entrada e escopo de
-    # P1.P3ab --, mas o fixture chama o MESMO gancho do motor para nao inventar um ciclo proprio.
-    # Nesta etapa o botao e posicionado na criacao (ModsButtonLayout.Place).
+    # Um frame: o Unity chama LateUpdate de todo MonoBehaviour ativo. O fixture chama o MESMO
+    # gancho do motor (ModsButtonLayout.LateUpdate), para nao inventar um ciclo proprio. E nele
+    # que o layout reposiciona o Mods a cada frame (P1.P3ab), entao os cenarios que mudam as
+    # posicoes nativas entre frames exercitam o reposicionamento continuo.
     function Step-Frame {
         foreach ($descendant in @(Get-Descendants $menuRoot.transform)) {
             if (!$descendant.activeInHierarchy) { continue }
@@ -533,9 +533,8 @@ try {
     }
 
     # No jogo o postfix roda antes de qualquer LateUpdate, entao cada abertura passa por um frame.
-    # Nesta etapa o layout e aplicado na criacao (Place) e o gancho LateUpdate esta vazio; o
-    # reposicionamento por frame durante a animacao de entrada e P1.P3ab. O fixture usa o mesmo
-    # caminho do motor (Show -> frame) para nao precisar mudar quando aquele gancho for preenchido.
+    # O fixture usa o mesmo caminho do motor (Show -> frame) porque e no LateUpdate que o layout
+    # reacompanha as posicoes nativas (P1.P3ab).
     function Invoke-ShowAndFrame {
         Invoke-Show
         Step-Frame
@@ -653,9 +652,8 @@ try {
     }
 
     # --- Cenario 3: estado estavel depois de reabrir, com os callbacks independentes ----------
-    # O cenario de posicoes nativas transitorias durante a animacao de entrada (botoes fora de
-    # fase, que exige reposicionamento por LateUpdate) e escopo de P1.P3ab: esta guardado em
-    # tmp/scenario-entrada-animacao.ps1 para aquela etapa. Aqui os nativos ficam no repouso.
+    # Os nativos ficam no repouso (-320, -160) definido na criacao; a transicao com posicoes
+    # transitorias e o cenario 4, abaixo.
     $modsButtons = @(Get-ClickableButtons 'Mods')
     Assert-Fixture 'apos reabrir: exatamente um botao Mods' 1 $modsButtons.Count
     if ($modsButtons.Count -eq 1) {
@@ -666,6 +664,22 @@ try {
         # Cliques na reabertura: um em Mods e um em cada nativo, com os contadores independentes.
         Assert-ClickCallbacks 'apos reabrir' $modsButtons[0]
     }
+
+    # --- Cenario 5: reposicao por frame com posicoes iniciais != finais (P1.P3ab) -----------
+    # Em jogo as coordenadas lidas pelo postfix sao TRANSITORIAS: Show() so dispara
+    # CoroutineShow, e quem poe os botoes no lugar e SlidingElement.SlidingInAnimation
+    # (localPosition -= direction e depois o tween de volta), chamada botao a botao por
+    # CoroutineAnimateButtons. O cenario abaixo (fornecido pelo revisor) reproduz isso com um
+    # frame do motor por fase e deve ser dot-sourced neste ponto: DEPOIS das reaberturas e ANTES
+    # das checagens de callback no estado estavel.
+    #
+    # Por que ele separa "medicao unica" de "reposicionamento por frame": no instante inicial os
+    # nativos estao praticamente coincidentes (-360, -350), entao uma medicao unica ali calcula um
+    # deslocamento pequeno (~234); no repouso o ancora vai para -320 e o vizinho para -80, o que
+    # exigiria ~464. Com o deslocamento congelado o Mods cai em -320+234 = -86, a ESQUERDA do
+    # nativo mais a direita (-80) -- o cenario falha. So reposicionando por frame ele termina em
+    # -320+464 = 144, a direita de todos.
+    . (Join-Path $PSScriptRoot 'mod_menu_animation_scenario.ps1')
 }
 catch {
     $failures.Add("cenario: fixture do botao Mods; esperado: execucao sem erro; observado: $($_.Exception.Message) @ $($_.InvocationInfo.ScriptLineNumber)")

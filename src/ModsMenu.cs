@@ -71,16 +71,27 @@ namespace JimeMods
             }
 
             GameObject button = FindInChildren(parent, ButtonObjectName);
+            ModsButtonLayout layout;
             if (button == null)
             {
                 button = CreateButton(parent, width, height, template);
-                ModsButtonLayout layout = button.AddComponent<ModsButtonLayout>();
-                layout.Initialize(controller.MenuButtons, button);
-                // Posiciona ja na criacao para o botao nao aparecer um frame no (0,0).
-                layout.Place();
+                layout = button.AddComponent<ModsButtonLayout>();
+            }
+            else
+            {
+                layout = button.GetComponent<ModsButtonLayout>();
+                if (layout == null)
+                {
+                    layout = button.AddComponent<ModsButtonLayout>();
+                }
             }
 
+            // Reaponta o layout para os botoes desta abertura, mesmo no botao reaproveitado.
+            layout.Initialize(controller.MenuButtons, button);
             button.SetActive(true);
+            // Posiciona antes de devolver (e nao no primeiro LateUpdate) para o botao nao
+            // aparecer um frame em (0,0) nem em repouso desatualizado de uma abertura anterior.
+            layout.Place();
             return button;
         }
 
@@ -218,11 +229,14 @@ namespace JimeMods
     /// <summary>
     /// Mantem o botao Mods colado a direita dos botoes nativos.
     ///
-    /// E um componente com LateUpdate, e nao uma medicao unica no Show, porque as posicoes
-    /// nativas mudam depois do postfix: StartUpMenuController.CoroutineAnimateButtons dispara
-    /// SlidingElement.SlidingInAnimation em cada botao com 0.2s de intervalo, entao durante a
-    /// entrada os botoes ficam fora de fase (posicoes transitorias). Medir uma vez deixaria o
-    /// Mods com o deslocamento de um instante intermediario.
+    /// E um componente com LateUpdate, e nao uma medicao unica no Show, porque as posicoes que o
+    /// postfix le sao TRANSITORIAS: StartUpMenuController.Show apenas dispara CoroutineShow, e
+    /// quem poe os botoes no lugar e SlidingElement.SlidingInAnimation (localPosition -= direction
+    /// e depois SlideElement levando o botao de volta ao destino), chamado por
+    /// CoroutineAnimateButtons com 0.2s de intervalo entre botoes e ainda precedido de
+    /// ResetForAnimation/ButtonsVisibility(false). No instante do postfix os botoes estao
+    /// deslocados e fora de fase; medir so ali congelaria o deslocamento de um instante
+    /// intermediario para sempre.
     /// </summary>
     public sealed class ModsButtonLayout : MonoBehaviour
     {
@@ -250,12 +264,16 @@ namespace JimeMods
 
         private void LateUpdate()
         {
+            // Reposiciona a cada frame: durante a entrada os botoes nativos se movem um a um, entao
+            // o deslocamento correto muda ate a transicao terminar e estabiliza apos ela.
+            Place();
         }
 
         /// <summary>
         /// Reaplica o deslocamento a partir das posicoes ATUAIS dos botoes nativos. O resultado e
         /// relativo ao proprio botao ancora (MenuButtons[0]), que e o pai do botao Mods: assim a
-        /// posicao nao depende de onde a animacao de entrada esta naquele frame.
+        /// posicao nao depende de onde a animacao de entrada esta naquele frame, e no repouso ela
+        /// e simplesmente a posicao final.
         /// </summary>
         public void Place()
         {
