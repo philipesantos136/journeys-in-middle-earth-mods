@@ -77,5 +77,27 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+# Compila e instala plugin BepInEx (JimeMods.dll) se o BepInEx estiver instalado no jogo
+$bepInExCore = Join-Path $ResolvedGamePath "BepInEx\core\BepInEx.dll"
+$buildScript = Join-Path $PSScriptRoot "build_runtime.ps1"
+if ((Test-Path $bepInExCore) -and (Test-Path $buildScript)) {
+    Write-Host "Compilando e instalando plugin BepInEx (JimeMods.dll)..." -ForegroundColor Cyan
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $buildScript -GamePath $ResolvedGamePath
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "ERRO ao compilar JimeMods.dll." -ForegroundColor Red
+        exit $LASTEXITCODE
+    }
+    $compiledPlugin = Join-Path $RepoRoot "tmp\build\JimeMods.dll"
+    if (Test-Path $compiledPlugin) {
+        $pluginsDir = Join-Path $ResolvedGamePath "BepInEx\plugins"
+        New-Item -ItemType Directory -Path $pluginsDir -Force | Out-Null
+        Copy-Item $compiledPlugin (Join-Path $pluginsDir "JimeMods.dll") -Force
+        Write-Host "Plugin instalado em $pluginsDir\JimeMods.dll" -ForegroundColor Green
+    }
+}
+else {
+    Write-Host "BepInEx não detectado em $ResolvedGamePath\BepInEx\core; pulando instalação de JimeMods.dll." -ForegroundColor Yellow
+}
+
 Write-Host "`nInstalação concluída com sucesso!" -ForegroundColor Green
 Write-Host "Backup salvo em: $backupDir" -ForegroundColor DarkGray
