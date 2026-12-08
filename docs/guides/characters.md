@@ -1,4 +1,4 @@
-# ADR 001: Estrutura de Dados para Personagens Jogáveis e Integração sem Modificação de Código (No-Code Integration)
+# Guia: Adição de Personagens Jogáveis (Heróis, Itens e Habilidades)
 
 ## Status
 Aprovado
@@ -70,7 +70,7 @@ Para evitar conflitos com assets existentes ou DLCs futuras:
    *   **HeroModel**: Use Aragorn (PathID `2107`) como template.
    *   **SkillModel**: Use Wanderer (PathID `2350`) como template.
    *   **ItemModel**: Use Dueling Sword (PathID `2116`) como template.
-3. Clone os templates usando `copy.copy(template)`.
+3. Clone os templates usando `copy.copy(template)` e leia o `MonoScript` PPtr dinamicamente (`struct.unpack_from("<iq", template_obj.get_raw_data(), 16)`) para evitar quebras caso os `PathID`s internos mudem em atualizações da Steam (ver `scripts/reinject_radagast.py`).
 4. Defina o novo `path_id` na cópia clonada.
 5. Monte o payload binário usando a classe `BinaryWriter` seguindo a estrutura binária dos campos originais e injete-o chamando `set_raw_data()`.
 6. Adicione o objeto modificado de volta ao dicionário `objects` do asset file.

@@ -41,34 +41,25 @@ Este arquivo define as regras e padrões obrigatórios para o desenvolvimento e 
 * Os commits devem referenciar a issue correspondente (ex.: `feat: ... (#N)`), trabalhando diretamente na branch principal sem necessidade de Pull Requests internos.
 * Ao finalizar a entrega, a issue deve ser **fechada com o resumo do que foi implementado e a data de conclusão**.
 
-## 8. Documentação Técnica (ADRs): Índice e Padrões
+## 8. Documentação Técnica: Estrutura e Padrões
 
-### Índice das ADRs Existentes
-* **Heróis e Personagens:**
-  * `adr-001` — Estrutura de dados de personagens jogáveis, itens, skills e injeção em assets.
-* **Escalonamento para 7 Jogadores:**
-  * `adr-002` — Escalonamento de monstros.
-  * `adr-003` — Escalonamento de itens e inventário.
-  * `adr-004` — Escalonamento de XP, progressão e títulos.
-  * `adr-005` — Interface do usuário e seleção de heróis.
-  * `adr-006` — Regras principais de jogo e ativações.
-  * `adr-007` — Resolução de exceções de limite de array em UI.
-  * `adr-008` — Escalonamento de sistemas e complexidade para 7 jogadores.
-* **Campanhas Customizadas e Mapas Híbridos:**
-  * `adr-011` — Geração procedural de mapas e fluxo híbrido de eventos.
-  * `adr-012` — Arquitetura para mapas híbridos (Jornada/Batalha) e divisão de jogadores.
-  * `adr-013` — Injeção dinâmica de campanhas e aventuras em runtime.
-  * `adr-014` — Customização dinâmica da tela de início da campanha (Cutscene Prologue).
-  * `adr-015` — Inicialização de campanhas e transição de visual híbrido.
-  * `adr-017` — Catálogo e mapeamento de tiles de mapa e cenários.
-  * `adr-018` — Evitação de sobreposição na renderização de mapas híbridos e persistência de estado.
+A pasta `docs/` é dividida por propósito, evitando numeração artificial em documentos vivos:
+* `docs/guides/` — **Guias práticos** (como criar/injetar novos conteúdos):
+  * `characters.md` — Estrutura de heróis, itens, skills e injeção em assets.
+* `docs/reference/` — **Referência técnica do jogo e sistemas do mod**:
+  * `seven-players-scaling.md` — Escalonamento e expansão dinâmica de UI para até 7 jogadores.
+  * `hybrid-maps.md` — Arquitetura de mapas híbridos (Jornada + Batalha), eventos FSM e persistência.
+  * `custom-campaigns.md` — Injeção dinâmica de campanhas, cutscenes e localização em runtime.
+  * `map-tiles.md` — Catálogo e mapeamento de tiles de mapa e cenários.
+* `docs/adr/` — **ADRs curtas** apenas para decisões arquiteturais relevantes com trade-offs (`adr-XXX-titulo-curto.md`).
 
-### Quando Criar, Atualizar ou Não Criar uma ADR
-* **Criar nova ADR:** apenas para decisões arquiteturais relevantes, novos subsistemas ou padrões reutilizáveis (ex.: customização de inimigos, novos heróis, novas campanhas, novo padrão de UI).
-* **Atualizar ADR existente:** quando uma alteração mudar uma decisão ou procedimento já documentado (ex.: mudança para leitura dinâmica de `PathID`s na `adr-001`).
-* **Não criar ADR:** para bug fixes pontuais ou ajustes simples — nesses casos, basta a Issue e o commit.
+### Quando Criar, Atualizar ou Não Criar Documentação
+* **Atualizar guia ou referência existente:** sempre que mudar um procedimento, classe ou invariante já documentado (ex.: mudança nos scripts de injeção ou novos tiles).
+* **Criar novo guia/referência:** ao abrir uma nova categoria ou subsistema reutilizável (ex.: `docs/guides/monsters.md`, `docs/guides/campaigns.md`).
+* **Criar nova ADR (`docs/adr/`):** apenas quando houver uma decisão arquitetural importante entre alternativas com trade-offs.
+* **Não criar doc:** para bug fixes pontuais ou ajustes simples — nesses casos, basta a Issue e o commit.
 
-### Formato Padrão
-* Arquivo em `docs/adr-XXX-titulo-curto.md` com numeração sequencial.
-* Seções diretas: `Status`, `Contexto`, `Decisão`, `Consequências` (sem emojis ou texto excessivo).
-* Sempre adicionar a nova ADR ao índice acima neste `GEMINI.md`.
+### Padrão de Escrita (Otimizado para Desenvolvimento)
+* Estruturar documentos com seções curtas e objetivas: **Objetivo**, **Arquivos e Pontos de Entrada**, **Invariantes / Armadilhas Conhecidas** e **Checklist / Passo a passo**.
+* Evitar duplicar código longo na documentação; referenciar diretamente os scripts e classes reais.
+* Manter o texto direto e sem emojis. Sempre atualizar o índice acima neste `GEMINI.md` ao adicionar um novo documento.
