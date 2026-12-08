@@ -43,7 +43,7 @@ Clone este repositório fora da pasta da Steam (ex.: `d:\Projetos\journeys-in-mi
 
 ## Estrutura
 
-- `assets/` — Recursos visuais do mod (`Radagast_Assets/`).
+- `assets/` — Recursos visuais organizados por categoria (`characters/`, `monsters/`, `campaigns/`).
 - `docs/` — Decisões de arquitetura (ADRs `001` a `018`).
 - `scripts/` — Scripts de instalação, remoção e injeção de assets.
 - `tests/` — Testes automatizados.

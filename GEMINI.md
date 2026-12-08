@@ -8,6 +8,10 @@ Este arquivo define as regras e padrões obrigatórios para o desenvolvimento e 
 * O repositório deve ser mantido **fora da pasta de instalação da Steam** (ex.: `d:\Projetos\journeys-in-middle-earth-mods`).
 * **Nunca** faça commit de arquivos proprietários, binários ou assets originais do jogo (`JiME_Data/`, `*.assets`, `globalgamemanagers`, `Assembly-CSharp.dll` original, `JiME.exe`, etc.).
 * Apenas scripts de patch/injeção, assets originais criados para o mod (`assets/`), código-fonte de modificações, testes e documentação devem ser versionados.
+* Os recursos dentro de `assets/` devem ser organizados por categoria e mod:
+  * `assets/characters/<nome>/` (heróis customizados)
+  * `assets/monsters/<nome>/` (inimigos customizados)
+  * `assets/campaigns/<nome>/` (campanhas e mapas)
 
 ## 2. README Sempre Atualizado e Objetivo
 * Toda nova feature, herói, campanha ou melhoria adicionada ao projeto **deve atualizar o `README.md`** com:

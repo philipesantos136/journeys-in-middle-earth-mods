@@ -60,8 +60,8 @@ foreach ($item in $filesToBackup) {
     }
 }
 
-# Copia assets do mod (Radagast_Assets)
-$srcAssets = Join-Path $RepoRoot "assets\Radagast_Assets"
+# Copia assets do mod (Radagast)
+$srcAssets = Join-Path $RepoRoot "assets\characters\radagast"
 $dstAssets = Join-Path $ResolvedGamePath "Radagast_Assets"
 if (Test-Path $srcAssets) {
     Write-Host "Copiando assets do mod para $dstAssets..." -ForegroundColor Cyan
