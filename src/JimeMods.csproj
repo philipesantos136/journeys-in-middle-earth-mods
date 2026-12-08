@@ -1,0 +1,76 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Plugin BepInEx independente (ADR 001): compila apenas o codigo proprio do mod em
+    JimeMods.dll e referencia a Assembly-CSharp/UnityEngine/BepInEx ja instaladas.
+
+    Referencias usadas apenas na compilacao (<Private>false</Private>): nenhuma DLL do jogo
+    ou do BepInEx e copiada para a saida, e a Assembly-CSharp.dll nunca e recompilada nem
+    escrita. Quem preenche as pastas das referencias e scripts/build_runtime.ps1
+    (-p:ManagedDir=... -p:BepInExCoreDir=...).
+
+    Alvo netstandard2.1: e o perfil que o Managed do JiME (Unity 2022.3) expoe; netstandard2.0
+    falha com CS1705 porque UnityEngine.CoreModule referencia netstandard 2.1.
+  -->
+  <PropertyGroup>
+    <AssemblyName>JimeMods</AssemblyName>
+    <RootNamespace>JimeMods</RootNamespace>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <Version>0.1.0</Version>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+    <!-- Versoes de UnityEngine vem do jogo; conflito entre modulos nao e acionavel aqui. -->
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\runtime\ModPreferences.cs" Link="ModPreferences.cs" />
+  </ItemGroup>
+
+  <ItemGroup Label="Referencias do BepInEx (somente compilacao)">
+    <Reference Include="BepInEx">
+      <HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup Label="Referencias do jogo (somente compilacao)">
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(ManagedDir)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!--
+    Sem Managed/ BepInEx/core nao ha como compilar: o aviso precisa ser acionavel e dizer o
+    que instalar/onde apontar, em vez de deixar o csc falhar com CS0246.
+  -->
+  <Target Name="EnsureGameReferences" BeforeTargets="BeforeCompile">
+    <Error Condition="'$(ManagedDir)' == ''"
+           Text="ManagedDir nao definida: informe -p:ManagedDir=&lt;pasta&gt; com o Managed do JiME (use scripts/build_runtime.ps1 -GamePath &lt;pasta do jogo&gt;)." />
+    <Error Condition="!Exists('$(ManagedDir)\Assembly-CSharp.dll')"
+           Text="Assembly-CSharp.dll ausente em '$(ManagedDir)': aponte ManagedDir para a pasta &lt;jogo&gt;_Data\Managed do JiME." />
+    <Error Condition="'$(BepInExCoreDir)' == ''"
+           Text="BepInExCoreDir nao definida: instale o BepInEx 5 x86 fora da Steam (ou ao lado do JiME.exe) e informe -p:BepInExCoreDir=...\BepInEx\core (scripts/build_runtime.ps1 faz isso com -GamePath)." />
+    <Error Condition="!Exists('$(BepInExCoreDir)\BepInEx.dll')"
+           Text="BepInEx.dll ausente em '$(BepInExCoreDir)': extraia a release oficial BepInEx_win_x86_5.4.x e aponte BepInExCoreDir para BepInEx\core." />
+    <Error Condition="!Exists('$(BepInExCoreDir)\0Harmony.dll')"
+           Text="0Harmony.dll ausente em '$(BepInExCoreDir)': a pasta de BepInEx\core esta incompleta; reextraia a release oficial BepInEx_win_x86_5.4.x." />
+  </Target>
+
+</Project>
