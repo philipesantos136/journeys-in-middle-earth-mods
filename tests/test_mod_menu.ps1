@@ -29,5 +29,7 @@ Assert-True ($patchesSrc -match 'UserCollectionManager' -and $patchesSrc -match 
 Assert-True ($patchesSrc -notmatch '__result\.RemoveAt') 'FeatureTogglePatches.cs must not mutate __result in-place'
 Assert-True ($patchesSrc -match 'new List<HeroModel>') 'FeatureTogglePatches.cs must return a new filtered List<HeroModel>'
 Assert-True ($patchesSrc -match '_initialized') 'FeatureTogglePatches.cs must reset HeroSelectController._initialized when Radagast toggle changes'
+Assert-True ($patchesSrc -match 'DefaultPartyFrameWidth\s*=\s*474') 'FeatureTogglePatches.cs must restore original 474px party frame width when SevenPlayers is disabled'
+Assert-True ($patchesSrc -match 'OnSelectionSlotSelected') 'FeatureTogglePatches.cs must enforce 5-player cap when SevenPlayers is disabled'
 
 Write-Output 'Mod menu & native modal: PASS'
