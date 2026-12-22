@@ -54,7 +54,7 @@ A pasta `docs/` é dividida por propósito, evitando numeração artificial em d
   * `hybrid-maps.md` — Arquitetura de mapas híbridos (Jornada + Batalha), eventos FSM e persistência.
   * `custom-campaigns.md` — Injeção dinâmica de campanhas, cutscenes e localização em runtime.
   * `localization-and-narrative.md` — Glifos Unicode privados, chaves nativas PT-BR e fio narrativo oficial de exploração e encontros.
-  * `lore-and-progression.md` — Conhecimento (`Lore`), faixas reais de `UpgradeCost` dos itens, XP e calibração de progresso entre capítulos.
+  * `lore-and-progression.md` — Conhecimento (`Lore`), faixas reais de `UpgradeCost` dos itens, XP, títulos (`TitleModel` / `AwardTitle`) e calibração de progresso entre capítulos.
   * `map-tiles.md` — Catálogo e mapeamento de tiles de mapa e cenários.
 * `docs/adr/` — **ADRs curtas** apenas para decisões arquiteturais relevantes com trade-offs (`adr-XXX-titulo-curto.md`):
   * `adr-001-bepinex-harmony-patches.md` — Adoção de BepInEx + Harmony em `src/` para patches C# sem distribuir `Assembly-CSharp.dll`.

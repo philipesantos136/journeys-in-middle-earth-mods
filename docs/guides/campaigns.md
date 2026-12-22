@@ -20,6 +20,14 @@ Documentar o roteiro previsto dos Capítulos 1 a 5 da campanha customizada (`Cam
 - **Cap. 4 (`9904`):** versão expandida da mecânica de áreas isoladas — o grupo opera em duas frentes desconectadas desde a metade da missão (Gollum vs. Grão-Goblin) até convergir na encosta leste.
 - **Cap. 5 (`9905`):** confronto contra batedores de Azog sob propagação de `Terrain_Fire`, concluindo a primeira parte da campanha com o resgate das Águias até o Carrock.
 
+## Títulos Temáticos por Capítulo (ver `docs/reference/lore-and-progression.md`)
+Regras de unicidade global, preparo imediato, `IsTitleEarned` e `ownedOnly: true` seguem `docs/reference/lore-and-progression.md`. Distribuição planejada (`0–2` títulos possíveis por capítulo):
+- **Cap. 1 (`9901`):** `29_Sly Tongue` (*Espertalhão*) na missão opcional da carroça.
+- **Cap. 2 (`9902`):** `15_Coney Foot` (*Pé-de-Coelho*) na via furtiva da bolsa + `20_Luckwearer` (*Detentor da Sorte*) no ouro opcional da toca (opcional futuro: `27_Dawn-bringer` / *Arauto da Aurora* para vitória pela Aurora).
+- **Cap. 3 (`9903`):** `2_Stone Talker` (*Fala-Pedras*) ou `11_Gale Rock` (*Rocha da Ventania*) / `12_Stormcrow` (*Corvo-Tempestade*).
+- **Cap. 4 (`9904`):** `5_Word Wielder` (*Mestre das Palavras*) ou `6_Clue Finder` (*Caça-Pistas*) no duelo com Gollum + `4_Dwarf Friend` (*Amigo-Anão*) na fuga com os anões.
+- **Cap. 5 (`9905`):** `19_Guest of Eagles` (*Convidado das Águias*) no resgate no Carrock + `18_Flame Bearer` (*Portador da Chama*) no cerco de fogo.
+
 ## Padrões Técnicos Reutilizáveis
 - **Área isolada / rapto (padrão `17_The Barrow-Downs`):** a seção remota já nasce posicionada nas coordenadas corretas de `HexCube` do mapa principal. Quando o evento dispara, ela é revelada **já explorada** (`SetVisibility(true, true)`, `SetSepiaTone(false, false)`, `MapTileManager.Instance.PerformCloudReveal`, `HideNativeExploreNode`, `UpdateExteriorGlobalBounds`) e destacada com `PoolLocationHighlights`, enquanto as peças intermediárias permanecem ocultas sob nuvens. Ao explorar os vizinhos em sépia, as duas ilhas se reconectam sem segundo mapa.
 - **Remoção física de peça em jogo (padrão `100A`):** instruir evacuar todas as miniaturas para um espaço explorado adjacente, ocultar `Tile`/`Section` (`SetVisibility(false, true)`) e recalcular `ConnectedSpaces` / bounds.
@@ -44,4 +52,5 @@ Documentar o roteiro previsto dos Capítulos 1 a 5 da campanha customizada (`Cam
 2. Curar peças de `JME01 + JME05 + JME08` (sem colisão A/B) com fallback `JME01` e inimigos variados em `runtime/ChapterNRules.cs` (C# 5 puro).
 3. Usar `MapTopologyRules` para `2–3` frentes equilibradas e pistas dinâmicas BFS.
 4. Criar `ChapterNLocalization.cs` com glifos nativos (`\uF460`–`\uF47A`), zero regras amarelas (`AddAdventureRule`) e testes de localização/regras em `tests/`.
-5. Conectar herança em `UnlockedChainEncounterIds`, registrar no `MissionSelector` / `Chapter1Controller.EnsureCustomAdventuresRegisteredInCollection()`, compilar com `scripts/build_runtime.ps1` e validar a suíte completa.
+5. Selecionar `0–2` títulos temáticos (`1–33`, `ownedOnly: true`, sem duplicidade global), seguindo `docs/reference/lore-and-progression.md`.
+6. Conectar herança em `UnlockedChainEncounterIds`, registrar no `MissionSelector` / `Chapter1Controller.EnsureCustomAdventuresRegisteredInCollection()`, compilar com `scripts/build_runtime.ps1` e validar a suíte completa.
