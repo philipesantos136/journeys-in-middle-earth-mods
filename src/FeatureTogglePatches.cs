@@ -12,16 +12,21 @@ namespace JimeMods
     public static class FeatureTogglePatches
     {
         private const int RadagastHeroId = 100;
+        private const int CustomCampaignId = 99;
         private const int DefaultMaxPartySize = 5;
         private const int DefaultPartyFrameWidth = 474;
 
         private static bool? lastRadagastState;
+        private static bool? lastCustomCampaignState;
         private static int lastControllerInstanceId;
         private static bool isLayoutCompactFor5;
 
         private static readonly FieldInfo InitializedField = AccessTools.Field(typeof(HeroSelectController), "_initialized");
         private static readonly FieldInfo SlotsField = AccessTools.Field(typeof(HeroSelectController), "HeroSelectionSlots");
         private static readonly FieldInfo CurNumSelectedField = AccessTools.Field(typeof(HeroSelectController), "_curNumSelected");
+        private static readonly FieldInfo CampaignInitializedField = AccessTools.Field(typeof(CampaignSelectController), "_initialized");
+        private static readonly FieldInfo CampaignSelectionsField = AccessTools.Field(typeof(CampaignSelectController), "CampaignSelections");
+        private static readonly MethodInfo CampaignClickedMethod = AccessTools.Method(typeof(CampaignSelectController), "CampaignClicked");
 
         [HarmonyPatch(typeof(UserCollectionManager), "GetHeroes")]
         public static class GetHeroesPatch
@@ -177,6 +182,92 @@ namespace JimeMods
                 }
 
                 return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(UserCollectionManager), "GetCampaigns")]
+        public static class GetCampaignsPatch
+        {
+            public static void Postfix(ref List<CampaignModel> __result)
+            {
+                if (__result == null || ModPreferences.IsEnabled(Feature.CustomCampaign))
+                {
+                    return;
+                }
+
+                List<CampaignModel> filtered = new List<CampaignModel>(__result.Count);
+                for (int i = 0; i < __result.Count; i++)
+                {
+                    CampaignModel campaign = __result[i];
+                    if (campaign != null && campaign.Id != CustomCampaignId)
+                    {
+                        filtered.Add(campaign);
+                    }
+                }
+                __result = filtered;
+            }
+        }
+
+        [HarmonyPatch(typeof(CampaignSelectController), "Show")]
+        public static class CampaignSelectShowPatch
+        {
+            public static void Prefix(CampaignSelectController __instance)
+            {
+                if (__instance == null)
+                {
+                    return;
+                }
+
+                bool currentState = ModPreferences.IsEnabled(Feature.CustomCampaign);
+                if (lastCustomCampaignState.HasValue && lastCustomCampaignState.Value != currentState)
+                {
+                    CampaignSelection[] selections = CampaignSelectionsField != null
+                        ? CampaignSelectionsField.GetValue(__instance) as CampaignSelection[]
+                        : null;
+                    if (selections != null)
+                    {
+                        for (int i = 0; i < selections.Length; i++)
+                        {
+                            CampaignSelection sel = selections[i];
+                            if (sel != null)
+                            {
+                                if (CampaignClickedMethod != null)
+                                {
+                                    var handler = (CampaignSelection.SelectedDelegate)System.Delegate.CreateDelegate(
+                                        typeof(CampaignSelection.SelectedDelegate), __instance, CampaignClickedMethod, false);
+                                    if (handler != null)
+                                    {
+                                        sel.Selected -= handler;
+                                    }
+                                }
+                                sel.transform.SetParent(null, false);
+                                Object.Destroy(sel.gameObject);
+                            }
+                        }
+                    }
+
+                    if (__instance.CampaignMasterTable != null)
+                    {
+                        Transform tableTf = __instance.CampaignMasterTable.transform;
+                        for (int i = tableTf.childCount - 1; i >= 0; i--)
+                        {
+                            GameObject child = tableTf.GetChild(i).gameObject;
+                            child.transform.SetParent(null, false);
+                            Object.Destroy(child);
+                        }
+                    }
+
+                    if (CampaignSelectionsField != null)
+                    {
+                        CampaignSelectionsField.SetValue(__instance, null);
+                    }
+                    if (CampaignInitializedField != null)
+                    {
+                        CampaignInitializedField.SetValue(__instance, false);
+                    }
+                }
+
+                lastCustomCampaignState = currentState;
             }
         }
 

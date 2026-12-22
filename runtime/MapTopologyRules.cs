@@ -1,0 +1,279 @@
+// Regras puras de topologia multi-frente e pistas visuais dinamicas (Cap. 1 e Cap. 2).
+// Compativel com Add-Type do Windows PowerShell (C# 5) e netstandard2.1 em src/JimeMods.csproj:
+// sem dependencia de UnityEngine, sem using no topo e sem sintaxe C# 6+.
+namespace JimeMods
+{
+    public static class MapTopologyRules
+    {
+        public static int CalculateBranchCount(int totalTiles)
+        {
+            if (totalTiles < 4)
+            {
+                return 1;
+            }
+            if (totalTiles < 9)
+            {
+                return 2;
+            }
+            return 3;
+        }
+
+        public static int[] ComputeBranchTargetSizes(int totalTiles, int branchCount, int climaxReservedTiles, int climaxBranchIndex)
+        {
+            int nonStart = totalTiles - 1;
+            if (nonStart <= 0 || branchCount <= 0)
+            {
+                return new int[0];
+            }
+
+            int bCount = branchCount > nonStart ? nonStart : branchCount;
+            int climaxIdx = climaxBranchIndex;
+            if (climaxIdx < 0) climaxIdx = 0;
+            if (climaxIdx >= bCount) climaxIdx = bCount - 1;
+
+            int reserved = climaxReservedTiles;
+            if (reserved < 0) reserved = 0;
+            if (reserved > nonStart) reserved = nonStart;
+
+            int[] targets = new int[bCount];
+            int baseSize = nonStart / bCount;
+            int rem = nonStart % bCount;
+            for (int b = 0; b < bCount; b++)
+            {
+                targets[b] = baseSize;
+            }
+            for (int k = 0; k < rem; k++)
+            {
+                targets[(climaxIdx + k) % bCount]++;
+            }
+
+            int minClimaxSize = 1 + reserved;
+            if (minClimaxSize > nonStart)
+            {
+                minClimaxSize = nonStart;
+            }
+            int minOtherFloor = nonStart >= bCount * 2 ? 2 : 1;
+
+            while (targets[climaxIdx] < minClimaxSize)
+            {
+                int donor = -1;
+                int donorSize = -1;
+                for (int b = 0; b < bCount; b++)
+                {
+                    if (b == climaxIdx) continue;
+                    if (targets[b] > minOtherFloor && targets[b] > donorSize)
+                    {
+                        donorSize = targets[b];
+                        donor = b;
+                    }
+                }
+                if (donor < 0)
+                {
+                    for (int b = 0; b < bCount; b++)
+                    {
+                        if (b == climaxIdx) continue;
+                        if (targets[b] > 1 && targets[b] > donorSize)
+                        {
+                            donorSize = targets[b];
+                            donor = b;
+                        }
+                    }
+                }
+                if (donor < 0)
+                {
+                    break;
+                }
+                targets[donor]--;
+                targets[climaxIdx]++;
+            }
+
+            return targets;
+        }
+
+        public static int[] BuildBranchAssignmentPlan(int totalTiles, int branchCount, int climaxReservedTiles, int climaxBranchIndex)
+        {
+            int[] targets = ComputeBranchTargetSizes(totalTiles, branchCount, climaxReservedTiles, climaxBranchIndex);
+            if (targets.Length == 0)
+            {
+                return new int[0];
+            }
+
+            int reserved = climaxReservedTiles;
+            if (reserved < 0) reserved = 0;
+            if (reserved > totalTiles - 1) reserved = totalTiles - 1;
+
+            int climaxIdx = climaxBranchIndex;
+            if (climaxIdx < 0) climaxIdx = 0;
+            if (climaxIdx >= targets.Length) climaxIdx = targets.Length - 1;
+
+            int regularTotal = (totalTiles - 1) - reserved;
+            if (regularTotal <= 0)
+            {
+                return new int[0];
+            }
+
+            int[] remaining = new int[targets.Length];
+            for (int b = 0; b < targets.Length; b++)
+            {
+                remaining[b] = targets[b] - (b == climaxIdx ? reserved : 0);
+                if (remaining[b] < 0)
+                {
+                    remaining[b] = 0;
+                }
+            }
+
+            for (int b = 0; b < targets.Length; b++)
+            {
+                if (remaining[b] < 1)
+                {
+                    int donor = -1;
+                    int donorCount = 1;
+                    for (int d = 0; d < targets.Length; d++)
+                    {
+                        if (d != b && remaining[d] > donorCount)
+                        {
+                            donorCount = remaining[d];
+                            donor = d;
+                        }
+                    }
+                    if (donor >= 0)
+                    {
+                        remaining[donor]--;
+                        remaining[b]++;
+                    }
+                }
+            }
+
+            int[] plan = new int[regularTotal];
+            int pos = 0;
+            for (int b = 0; b < targets.Length && pos < regularTotal; b++)
+            {
+                plan[pos] = b;
+                if (remaining[b] > 0)
+                {
+                    remaining[b]--;
+                }
+                pos++;
+            }
+
+            int cursor = 0;
+            while (pos < regularTotal)
+            {
+                int best = -1;
+                int bestRem = 0;
+                for (int offset = 0; offset < targets.Length; offset++)
+                {
+                    int b = (cursor + offset) % targets.Length;
+                    if (remaining[b] > bestRem)
+                    {
+                        bestRem = remaining[b];
+                        best = b;
+                    }
+                }
+                if (best < 0)
+                {
+                    best = cursor % targets.Length;
+                }
+                else
+                {
+                    remaining[best]--;
+                }
+                plan[pos] = best;
+                pos++;
+                cursor = (best + 1) % targets.Length;
+            }
+
+            return plan;
+        }
+
+        public static int FindNextLandmarkSectionOnPath(int[] bfsParentFromCurrent, int currentSectionId, int targetSectionId)
+        {
+            if (bfsParentFromCurrent == null || bfsParentFromCurrent.Length == 0)
+            {
+                return -1;
+            }
+            if (currentSectionId < 0 || currentSectionId >= bfsParentFromCurrent.Length)
+            {
+                return -1;
+            }
+            if (targetSectionId < 0 || targetSectionId >= bfsParentFromCurrent.Length)
+            {
+                return -1;
+            }
+            if (currentSectionId == targetSectionId)
+            {
+                return -1;
+            }
+
+            System.Collections.Generic.List<int> reversed = new System.Collections.Generic.List<int>(8);
+            int cur = targetSectionId;
+            int steps = 0;
+            while (cur != currentSectionId && cur >= 0 && cur < bfsParentFromCurrent.Length && steps <= bfsParentFromCurrent.Length)
+            {
+                reversed.Add(cur);
+                cur = bfsParentFromCurrent[cur];
+                steps++;
+            }
+            if (cur != currentSectionId)
+            {
+                return -1;
+            }
+            reversed.Add(currentSectionId);
+            reversed.Reverse();
+
+            if (reversed.Count <= 2)
+            {
+                return -1;
+            }
+            if (reversed[1] == 0 && reversed.Count > 3)
+            {
+                return reversed[2];
+            }
+            return reversed[1];
+        }
+
+        public static string GetLandmarkPhraseForTileId(string tileId, int adventureId)
+        {
+            if (string.IsNullOrEmpty(tileId))
+            {
+                return "da trilha enevoada";
+            }
+
+            if (adventureId == 9902)
+            {
+                if (tileId == "403B" || tileId == "207A") return "da ponte de madeira sobre o rio";
+                if (tileId == "210A" || tileId == "101A") return "do lamaçal fundo";
+                if (tileId == "307A") return "do acampamento entre pedras";
+                if (tileId == "306A") return "da colina de vigia";
+                if (tileId == "201B") return "das ruínas antigas";
+                if (tileId == "309A" || tileId == "302A") return "da mata fechada de espinheiros";
+                if (tileId == "401A" || tileId == "305A") return "das margens sombrias";
+                if (tileId == "209B") return "da cabana isolada";
+                if (tileId == "318A" || tileId == "400A") return "da dolina envolta em névoa";
+                if (tileId == "211A" || tileId == "208A") return "dos troncos largos na mata";
+                if (tileId == "402A" || tileId == "200A") return "dos cumes rochosos";
+                if (tileId == "404A" || tileId == "308A") return "da campina de flores silvestres";
+                if (tileId == "320A" || tileId == "301A") return "do antigo campo de batalha";
+                return "da trilha enevoada";
+            }
+
+            if (adventureId == 9901)
+            {
+                if (tileId == "300B") return "da praça da vila";
+                if (tileId == "202A") return "do chalé com horta";
+                if (tileId == "207A") return "da pequena ponte sobre o riacho";
+                if (tileId == "303A") return "da escadaria entre árvores frutíferas";
+                if (tileId == "205B") return "da doca e do celeiro";
+                if (tileId == "304B") return "do campo de flores à beira-rio";
+                if (tileId == "209B") return "da cabana de chaminé";
+                if (tileId == "400A") return "do córrego na encosta";
+                if (tileId == "204A") return "dos lagos calmos";
+                if (tileId == "102A") return "da clareira de piquenique";
+                if (tileId == "103A") return "do córrego raso";
+                return "da trilha enevoada";
+            }
+
+            return "da trilha enevoada";
+        }
+    }
+}
