@@ -6,7 +6,10 @@ Modificações modulares para **The Lord of the Rings: Journeys in Middle-earth*
 
 - **Radagast, o Castanho**: herói customizado com retrato, ícone, 5 habilidades e 16 itens/melhorias (PT-BR).
 - **Suporte para até 7 jogadores**: escalonamento de seleção de heróis, inventário, XP, títulos, ativações e inimigos.
-- **Menu Mods**: botão **Mods** alinhado à direita na tela inicial para ligar e desligar cada mod individualmente (Radagast e Suporte a 7 jogadores).
+- **Menu Mods**: botão **Mods** alinhado à direita na tela inicial para ligar e desligar cada mod individualmente (Radagast, Suporte a 7 jogadores, Campanha Customizada e Seletor de Missões).
+- **Seletor de Missões (Debug)**: botão **Missões** abaixo de **Mods** no menu principal (controlado pelo toggle `MissionSelector`), abrindo um modal nativo para selecionar qualquer campanha, missão e quantidade de heróis (`2–5`, ou `2–7` com `SevenPlayers`), pulando o prólogo e usando o slot de save de debug (`-1`). Inclui correção Harmony (`MissionLauncherPatches`) para `Adventure.Model` e `PlayMakerFSM` nos prefabs customizados `9901` e `9902`.
+- **Campanha Customizada — Uma Jornada Inesperada (Capítulo 1 `9901`)**: migrada para patches Harmony em `src/` (`Chapter1Rules`, `Chapter1Controller`, `Chapter1Patches`, `Chapter1Localization`). Inclui mapa exterior escalável (`Clamp(4 + jogadores, 5, 10)` tiles) com exploração do Condado, entrada imediata na Porta Verde com penalidade de atraso (`2` medos virados para baixo, Agilidade nega), interior híbrido sem combate com testes reais, terrenos oficiais (Mesa RR #98 e Barris FAQ v2.0), missão opcional da Carroça no Exterior concedendo o título **Espertalhão** (ID `29`, com fallback para títulos ativos na coleção), Ato 3 com Thorin/Canção/Contrato e final alternativo pela Ameaça.
+- **Campanha Customizada — Assado de Carneiro (Capítulo 2 `9902`)**: mapa de jornada grande puro (`AdventureTypes.Normal`, `11` a `16` peças `JME01 + JME05 + JME08` escalando para `2–7` jogadores, sem repetir lados A/B), em 3 Atos (Tempestade nas Terras Solitárias, Clareira dos 3 Trolls com **Tom**/**Bert** como `6_Hill Troll` e **William** como `31_Cave Troll`, e Toca dos Trolls concedendo `8_Gondolin Dagger`). Inclui 14 tipos de inimigos variados, terrenos 3D (`Terrain_Fire`, `Terrain_Bushes`, `Terrain_Fog`, `Terrain_Pit`, `Terrain_Web`, `Terrain_Rocks`, `Terrain_Log`, `Terrain_Chest`), Escuridão (`Hexagon_Darkness`), marcos de Ameaça (`35%` com evento **Pego no Saco dos Trolls** — revelação isolada da Toca `311B` na névoa e reconexão natural — e `75%`), transição `9901 -> RestScene -> 9902` com herança via `UnlockedChainEncounterIds` e `Lore` calibrado (`6–8`, zero `Lore` nos extras `3–7p`).
 
 ## Backup e Restauração
 
@@ -45,7 +48,7 @@ Clone este repositório fora da pasta da Steam (ex.: `d:\Projetos\journeys-in-mi
 
 - `assets/` — Recursos visuais organizados por categoria (`characters/`, `monsters/`, `campaigns/`).
 - `docs/` — Documentação organizada em `guides/`, `reference/` e `adr/`.
-- `runtime/` — Código compartilhado de preferências/toggles dos mods.
+- `runtime/` — Código compartilhado de preferências/toggles e regras puras dos mods (`ModPreferences.cs`, `Chapter1Rules.cs`, `Chapter2Rules.cs`, `MissionSelectorRules.cs`).
 - `scripts/` — Scripts de instalação, remoção, build e injeção de assets.
 - `src/` — Plugin BepInEx + Harmony (`JimeMods.dll`).
 - `tests/` — Testes automatizados.

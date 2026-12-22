@@ -116,6 +116,63 @@ sequenceDiagram
    }
    ```
 
+## Catálogo Rural / Vila (Core Set `JME01`) e Densidade Oficial
+Para capítulos ambientados em vilas pacíficas ou no Condado (ex.: Capítulo 1 `9901`), filtrar uma lista branca de tiles do jogo base evita cavernas, túmulos, forcas e ruínas sombrias e garante correspondência direta entre a arte física da peça e os encontros narrativos (`runtime/Chapter1Rules.cs`):
+
+| Tile | Espaços | Cena / Arte Oficial (`localization/main/pt`) | Uso no Condado (`9901`) |
+| :--- | :--- | :--- | :--- |
+| `203A` | 2 | Caminho tortuoso de terra pela floresta | Entrada do Condado (`Start` + pista de Gandalf) |
+| `300B` | 3 | Casas bem-conservadas e árvores cuidadas (vila) | Praça / Feira + Vizinhos Fofoqueiros |
+| `202A` | 2 | Telhado de palha, hortas e cercas-vivas podadas | Chalé / Jardineiro + Cesta de Mantimentos |
+| `207A` | 2 | Riacho e ponte na vegetação | Ponte / Anões Barulhentos + Barril Caído |
+| `303A` | 3 | Árvores frutíferas e escadaria na encosta | Pomar / Lobélia + Ori Perdido |
+| `302A` | 3 | Colina íngreme com trilha tortuosa | Bolsão / Porta Verde + Atalho pela Cerca |
+| `205B` | 2 | Celeiro antigo e pequena doca | Extra `3+` jogadores (`TokenDockPonies` + `TokenBarnWatch`) |
+| `304B` | 3 | Beira-rio com flores silvestres | Extra `4+` jogadores (`TokenFlowerPicnic` + `TokenStreamFootprints`) |
+| `209B` | 2 | Cabana escondida entre árvores | Extra `5+` jogadores (`TokenCabinChimney` + `TokenCabinDog`) |
+| `400A` | 4 | Córrego e encosta verde | Extra `6+` jogadores (`TokenCreekDwarf` + `TokenCartRut`) |
+| `204A` | 2 | Encostas entre dois lagos calmos | Extra `7` jogadores (`TokenLakesideFisherman` + `TokenLakesideRumor`) |
+| `102A` | 1 | Clareira serena de piquenique | Extra reserva |
+| `103A` | 1 | Córrego raso sobre pedras | Extra reserva |
+
+* **Referência de densidade medida nos logs oficiais (`JiME_Data/SavedGames/*/LogA.txt`):**
+  * **Mapas de jornada (`Normal`):** ~`1,7` a `2,3` fichas por peça revelada (ex.: `5–8` peças somam `10–18` fichas entre buscas, pessoas e ameaças).
+  * **Escalonamento dinâmico no Capítulo 1 (`9901`, `2–7` heróis — mínimo oficial do JiME é 2):**
+    * `2` heróis: `6` peças, `11` fichas exteriores (`3` Ameaças), `3` tarefas principais no interior.
+    * `3` heróis: `7` peças (`+205B`), `13` fichas exteriores (`4` Ameaças), `3` tarefas principais no interior.
+    * `4` heróis: `8` peças (`+304B`), `15` fichas exteriores (`4` Ameaças), `4` tarefas principais (`+Óin e Glóin`) + `1` Ameaça extra (`Nori`) no interior.
+    * `5` heróis: `9` peças (`+209B`), `17` fichas exteriores (`5` Ameaças), `4` tarefas principais + `1` Ameaça extra no interior.
+    * `6` heróis: `10` peças (`+400A`), `19` fichas exteriores (`5` Ameaças), `5` tarefas principais (`+Bombur`) + `2` Ameaças extras (`Nori`, `Caos no Salão`) no interior.
+    * `7` heróis: `11` peças (`+204A`), `21` fichas exteriores (`6` Ameaças), `5` tarefas principais + `2` Ameaças extras no interior.
+  * **Tabuleiros de batalha duplos (`Battleboard`):** tipicamente `4–8` terrenos 3D + `1–8` fichas interativas distribuídas entre `Board1` e `Board2` (em Bolsão: `4` terrenos 3D + `5` a `9` fichas interativas escalando com `2–7` heróis).
+
+## Catálogo Capa dos Trolls — Capítulo 2 (`9902`, `JME01 + JME05 + JME08`)
+Mapa de jornada grande puro (`AdventureTypes.Normal`, `11–16` peças escalando em `9 + jogadores`, zero colisão de número físico `A/B`), definido em `runtime/Chapter2Rules.cs` com fallback exclusivo `JME01` caso alguma expansão esteja desativada:
+
+| Função / Ato | Peça Principal | Origem | Fallback `JME01` | Uso / Terreno |
+| :--- | :--- | :--- | :--- | :--- |
+| Início (`Start`) | `203A` | `JME01` | `203A` | Estrada do Leste sob chuva |
+| Ponte (`HoarwellBridge`) | `403B` | `JME08` | `207A` | Travessia encharcada (`Terrain_Fog`) |
+| Lamaçal (`MudPit`) | `210A` | `JME05` | `101A` | Buraco de lama e goblins (`Terrain_Pit`) |
+| Acampamento (`RainCamp`) | `307A` | `JME01` | `307A` | Saída de Gandalf (`Terrain_Fire`) |
+| Mirante (`WatchHill`) | `306A` | `JME01` | `306A` | Colina para avistar a luz vermelha (`Terrain_Rocks`) |
+| Ruínas (`Ruins`) | `201B` | `JME01` | `201B` | Emboscada de bandidos/wargs (`Terrain_Log`) |
+| Matagal (`BrambleWoods`) | `309A` | `JME05` | `302A` | Aranha Gigante e pônei (`Terrain_Web`) |
+| Sombra (`GloomArnor`) | `401A` | `JME05` | `305A` | Zona sombria opcional (`Hexagon_Darkness`) |
+| Cabana (`HiddenCabin`) | `209B` | `JME01` | `209B` | Lenhador sobrevivente e suprimentos |
+| Clareira (`TrollClearing`) | `212B` | `JME05` | `304A` | Fogueira de Tom, Bert e William (`Terrain_Fire`, `Hexagon_Darkness`) |
+| Toca (`TrollCave`) | `311B` | `JME05` | `206A` | Adaga de Gondolin e ouro (`Terrain_Chest`, `Hexagon_Darkness`) |
+| Extra `3p` (`ExtraHollow`) | `318A` | `JME08` | `400A` | Dolina com névoa (`Terrain_Bushes`, `0 Lore`) |
+| Extra `4p` (`ExtraDeepWoods`) | `211A` | `JME05` | `208A` | Troncos grossos e orcs (`0 Lore`) |
+| Extra `5p` (`ExtraRidge`) | `402A` | `JME05` | `200A` | Cumes escorregadios e wargs (`0 Lore`) |
+| Extra `6p` (`ExtraGlade`) | `404A` | `JME08` | `308A` | Clareira de flores e emboscada (`0 Lore`) |
+| Extra `7p` (`ExtraBattlefield`) | `320A` | `JME08` | `301A` | Campo de batalha antigo e uruks (`0 Lore`) |
+
+## Topologia Multi-Frente Equilibrada (`runtime/MapTopologyRules.cs`)
+- **Quantidade de frentes:** `2` frentes para mapas de `6–8` peças (Cap. 1 em `2–4` jogadores) e `3` frentes para `9–16` peças (Cap. 1 em `5–7` jogadores e todo o Cap. 2), com fallback automático para `2` caso a geometria de arestas impeça uma 3ª raiz conectada a `Section_0`.
+- **Distribuição espacial e névoa justa:** as raízes conectam-se diretamente a `Section_0` maximizando a separação angular/euclidiana (ângulos opostos ou tripé). Cada frente recebe cota igualitária de peças ocultas sob névoa (diferença máxima de `1` peça entre ramos), eliminando becos sem saída sem névoa no turno 1.
+- **Imprevisibilidade e pistas visuais dinâmicas:** a frente do objetivo principal (Bolsão no Cap. 1; Clareira/Toca dos Trolls no Cap. 2) é sorteada por partida com base na `seed`. Após investigações intermediárias bem-sucedidas, o menor caminho BFS indica dinamicamente o próximo marco visual em sépia na rota real até o objetivo (`MapTopologyRules.FindNextLandmarkSectionOnPath` e `GetLandmarkPhraseForTileId`).
+
 ## Consequências
 * **Padronização de Conteúdo Customizado**: Facilita a criação de mapas customizados (ADR 013), permitindo que modders configurem novos capítulos apontando para os IDs corretos e reaproveitando os prefabs de tiles originais com a garantia de que as mecânicas de encontro (como buscas urbanas) funcionarão corretamente.
 * **Segurança de Referências**: Impede que eventos baseados em traits específicos quebrem em runtime devido a discrepâncias entre as propriedades visuais 3D e a lógica mapeada por código.

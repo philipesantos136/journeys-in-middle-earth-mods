@@ -39,6 +39,7 @@ Este arquivo define as regras e padrões obrigatórios para o desenvolvimento e 
 * Toda nova feature, bug fix ou melhoria **deve partir inicialmente de uma Issue** no GitHub (`gh issue create`).
 * Uma issue pode referenciar outras issues relacionadas (`#N`) quando houver dependência ou continuação.
 * Os commits devem referenciar a issue correspondente (ex.: `feat: ... (#N)`), trabalhando diretamente na branch principal sem necessidade de Pull Requests internos.
+* **Commit obrigatório por entrega:** toda alteração concluída e validada pela suíte de testes deve ser imediatamente comitada na branch principal referenciando a issue correspondente (`#N`), mantendo o histórico organizado e sem acumular trabalho pendente na working tree.
 * Ao finalizar a entrega, a issue deve ser **fechada com o resumo do que foi implementado e a data de conclusão**.
 
 ## 8. Documentação Técnica: Estrutura e Padrões
@@ -47,10 +48,13 @@ A pasta `docs/` é dividida por propósito, evitando numeração artificial em d
 * `docs/guides/` — **Guias práticos** (como criar/injetar novos conteúdos):
   * `characters.md` — Estrutura de heróis, itens, skills e injeção em assets.
   * `feature-toggles.md` — Padrão do Menu Mods, clonagem de UI nativa e Feature Toggles em runtime.
+  * `campaigns.md` — Roteiro completo da campanha (Caps. 1–5), mecânicas assinatura (área isolada, terreno colapsável, ilhas paralelas) e checklist de novos capítulos.
 * `docs/reference/` — **Referência técnica do jogo e sistemas do mod**:
   * `seven-players-scaling.md` — Escalonamento e expansão dinâmica de UI para até 7 jogadores.
   * `hybrid-maps.md` — Arquitetura de mapas híbridos (Jornada + Batalha), eventos FSM e persistência.
   * `custom-campaigns.md` — Injeção dinâmica de campanhas, cutscenes e localização em runtime.
+  * `localization-and-narrative.md` — Glifos Unicode privados, chaves nativas PT-BR e fio narrativo oficial de exploração e encontros.
+  * `lore-and-progression.md` — Conhecimento (`Lore`), faixas reais de `UpgradeCost` dos itens, XP e calibração de progresso entre capítulos.
   * `map-tiles.md` — Catálogo e mapeamento de tiles de mapa e cenários.
 * `docs/adr/` — **ADRs curtas** apenas para decisões arquiteturais relevantes com trade-offs (`adr-XXX-titulo-curto.md`):
   * `adr-001-bepinex-harmony-patches.md` — Adoção de BepInEx + Harmony em `src/` para patches C# sem distribuir `Assembly-CSharp.dll`.
@@ -65,3 +69,14 @@ A pasta `docs/` é dividida por propósito, evitando numeração artificial em d
 * Estruturar documentos com seções curtas e objetivas: **Objetivo**, **Arquivos e Pontos de Entrada**, **Invariantes / Armadilhas Conhecidas** e **Checklist / Passo a passo**.
 * Evitar duplicar código longo na documentação; referenciar diretamente os scripts e classes reais.
 * Manter o texto direto e sem emojis. Sempre atualizar o índice acima neste `GEMINI.md` ao adicionar um novo documento.
+
+---
+
+## 9. Diretrizes de Design e Balanceamento de Campanhas Customizadas
+* **Escalonamento dinâmico obrigatório (`2` a `7` jogadores):** o JiME exige no mínimo 2 heróis (`HeroSelectController`); nunca criar lógica ou fallbacks para 1 jogador. Peças de mapa, limite de ameaça, objetivos/tarefas e contadores devem escalonar dinamicamente para `2–7` jogadores (ver `docs/reference/seven-players-scaling.md`).
+* **Compatibilidade de UI com 6–7 jogadores:** não usar `MessagePopup.ShowNumberedChoiceMessage` quando puder haver mais de 5 opções (`_linkedButtons` fixo em 5). Usar `ShowChallengeMessage` com sincronização de `MessageButtonController._sum` (ou `ShowPlayerSelectMessage` para seleção de heróis).
+* **Conhecimento (`Lore`) e melhoria de itens (calibração iterativa):** `Lore` é limiar acumulado global (nunca consumido ao melhorar itens) e `UpgradeCost` é fixo por item (`I->II: 15–33`, `II->III: 30–71`, `III->IV: 65–105`). Como o total de capítulos pode evoluir durante o desenvolvimento, ajustar os ganhos de `Lore` progressivamente (`~6–9`/cap em campanhas longas; `~12–16`/cap em campanhas curtas), evitando que tokens extras de `3–7` jogadores inflem o `Lore` frente a mesas de `2` jogadores (ver `docs/reference/lore-and-progression.md`).
+* **Narrativa, HUD e glifos oficiais:** não exibir regras amarelas (`AddAdventureRule`) em missões padrão, não repetir regras básicas do manual em popups, usar glifos Unicode nativos (`\uF460`–`\uF47A`) no lugar de nomes escritos de atributos/dano/medo e alinhar descrições e encontros diretamente à arte dos tiles físicos curados (ver `docs/reference/localization-and-narrative.md` e `docs/reference/map-tiles.md`).
+* **Mapas híbridos sem flicker:** manter `BattleBoard_*` oculto antes do primeiro frame via `SceneManager.sceneLoaded`, interceptar `LevelLoader.InitializeBattleboardEnvironment` para impedir setup de 1 tabuleiro e `IndexOutOfRangeException`, carregar sob demanda caso falte a cena e inicializar `BBVisuals` para 2 tabuleiros ao entrar no interior (ver `docs/reference/hybrid-maps.md`).
+* **Coleção completa (todas as expansões) e variedade de inimigos/conteúdo:** o ambiente alvo possui o jogo base (`JME01`) e todas as expansões e pacotes de miniaturas (`Villains of Eriador`, `Shadowed Paths` / `JME05`, `Dwellers in Darkness`, `Spreading War` / `JME08` e `Scourges of the Wastes`). As campanhas customizadas devem aproveitar amplamente esse acervo completo — variando bastante tipos de inimigos (ex.: `Hill Troll`, `Cave Troll`, `Warg Rider`, `Hungry Warg`, `Giant Spider`, `Pit Goblin`, `Orc Taskmaster`, `Orc Hunter`, `Orc Marauder`, `Ruffian`, `Shadowman`, `Wight`, `Uruk Warrior`, `Soldier`, chefes nomeados etc.), peças de mapa (`JME01`, `JME05` e `JME08`), terrenos 3D, itens e títulos — mantendo coerência temática com a cena e fallback defensivo apenas caso alguma expansão seja desativada na coleção.
+* **Exploração multi-frente, névoa equilibrada e pistas ambientais sem spoilers:** mapas de jornada devem ramificar-se em 2 a 3 frentes equilibradas a partir da peça inicial (`Section_0`), garantindo ao menos 1 ou mais peças ocultas sob névoa atrás de cada peça sépia adjacente ao início (sem becos sem saída sem névoa no turno 1) e randomizando a frente do objetivo principal por partida. Peças exploradas devem sempre entregar encontros/terrenos planejados (evitando peças vazias inexplicáveis), e pistas narrativas obtidas em investigações intermediárias devem referenciar dinamicamente marcos visuais reais das peças em sépia na rota do objetivo (ver `runtime/MapTopologyRules.cs` e `docs/reference/map-tiles.md`).
