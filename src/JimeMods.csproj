@@ -28,6 +28,10 @@
 
   <ItemGroup>
     <Compile Include="..\runtime\ModPreferences.cs" Link="ModPreferences.cs" />
+    <Compile Include="..\runtime\MapTopologyRules.cs" Link="MapTopologyRules.cs" />
+    <Compile Include="..\runtime\Chapter1Rules.cs" Link="Chapter1Rules.cs" />
+    <Compile Include="..\runtime\Chapter2Rules.cs" Link="Chapter2Rules.cs" />
+    <Compile Include="..\runtime\MissionSelectorRules.cs" Link="MissionSelectorRules.cs" />
   </ItemGroup>
 
   <ItemGroup Label="Referencias do BepInEx (somente compilacao)">
@@ -61,6 +65,10 @@
     </Reference>
     <Reference Include="UnityEngine.PhysicsModule">
       <HintPath>$(ManagedDir)\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="PlayMaker">
+      <HintPath>$(ManagedDir)\PlayMaker.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

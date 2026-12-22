@@ -6,7 +6,9 @@ namespace JimeMods
     public enum Feature
     {
         Radagast = 0,
-        SevenPlayers = 1
+        SevenPlayers = 1,
+        CustomCampaign = 2,
+        MissionSelector = 3
     }
 
     public static class ModPreferences

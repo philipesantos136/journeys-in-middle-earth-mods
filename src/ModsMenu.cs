@@ -8,21 +8,26 @@ using UnityEngine;
 namespace JimeMods
 {
     /// <summary>
-    /// Botao "Mods" no menu principal (ADR 001), clonado de um botao nativo do menu,
-    /// posicionado de forma espelhada no lado direito da tela e animado em sincronia
-    /// com os botoes originais (escondido na abertura e deslizando da direita).
+    /// Botoes "Mods" e "Missoes" no menu principal (ADR 001), clonados de um botao nativo,
+    /// posicionados no lado direito da tela e animados em sincronia com os botoes originais.
     /// </summary>
     [HarmonyPatch(typeof(StartUpMenuController), "Show")]
     public static class StartUpMenuPatch
     {
         public const string ButtonLabel = "Mods";
         public const string ButtonObjectName = "JimeMods_ModsButton";
+        public const string MissionsButtonLabel = "Missões";
+        public const string MissionsButtonObjectName = "JimeMods_MissionsButton";
 
         public static event Action ModsButtonClicked;
+        public static event Action MissionsButtonClicked;
 
         private static StartUpMenuController activeController;
         private static GameObject activeModsButton;
+        private static GameObject activeMissionsButton;
+        private static bool menuButtonsVisible;
         private static Vector3 restingPosition = new Vector3(490f, 75f, 0f);
+        private static Vector3 missionsRestingPosition = new Vector3(490f, 0f, 0f);
 
         public static void Postfix(StartUpMenuController __instance)
         {
@@ -47,7 +52,10 @@ namespace JimeMods
             }
 
             restingPosition = ComputeRightPosition(controller.transform, anchor);
+            float verticalStep = ComputeVerticalStep(controller.MenuButtons);
+            missionsRestingPosition = new Vector3(restingPosition.x, restingPosition.y - verticalStep, restingPosition.z);
             activeController = controller;
+            menuButtonsVisible = false;
 
             Transform existing = controller.transform.Find(ButtonObjectName);
             GameObject button;
@@ -65,13 +73,63 @@ namespace JimeMods
             activeModsButton = button;
             // Inicia oculto ate ButtonsVisibility(true) ou CoroutineAnimateButtons deslizar os botoes.
             button.SetActive(false);
+
+            Transform existingMissions = controller.transform.Find(MissionsButtonObjectName);
+            GameObject missionsButton;
+            if (existingMissions == null)
+            {
+                missionsButton = CreateClonedMenuButton(
+                    controller.transform,
+                    templateElement.gameObject,
+                    MissionsButtonObjectName,
+                    MissionsButtonLabel,
+                    missionsRestingPosition,
+                    OnMissionsButtonClicked);
+            }
+            else
+            {
+                missionsButton = existingMissions.gameObject;
+                missionsButton.transform.localScale = Vector3.one;
+                missionsButton.transform.localPosition = missionsRestingPosition;
+            }
+
+            activeMissionsButton = missionsButton;
+            missionsButton.SetActive(false);
+
             return button;
+        }
+
+        public static void RefreshMissionButtonVisibility()
+        {
+            if (activeMissionsButton == null)
+            {
+                return;
+            }
+            activeMissionsButton.transform.localPosition = missionsRestingPosition;
+            activeMissionsButton.SetActive(menuButtonsVisible && ModPreferences.IsEnabled(Feature.MissionSelector));
         }
 
         private static GameObject CreateClonedButton(Transform titleMenuTransform, GameObject templateGo)
         {
+            return CreateClonedMenuButton(
+                titleMenuTransform,
+                templateGo,
+                ButtonObjectName,
+                ButtonLabel,
+                restingPosition,
+                OnModsButtonClicked);
+        }
+
+        private static GameObject CreateClonedMenuButton(
+            Transform titleMenuTransform,
+            GameObject templateGo,
+            string objectName,
+            string labelText,
+            Vector3 targetPosition,
+            EventDelegate.Callback clickHandler)
+        {
             GameObject clone = UnityEngine.Object.Instantiate(templateGo, titleMenuTransform, false);
-            clone.name = ButtonObjectName;
+            clone.name = objectName;
             clone.layer = titleMenuTransform.gameObject.layer;
 
             // Remove qualquer badge de DLC caso o fallback tenha sido Button_NewCampaign.
@@ -97,7 +155,7 @@ namespace JimeMods
             UILabel label = clone.GetComponentInChildren<UILabel>(true);
             if (label != null)
             {
-                label.text = ButtonLabel;
+                label.text = labelText;
             }
 
             // Isola totalmente a lista onClick (nova instancia) para nunca alterar o botao nativo.
@@ -105,7 +163,7 @@ namespace JimeMods
             if (uiButton != null)
             {
                 uiButton.onClick = new List<EventDelegate>();
-                uiButton.onClick.Add(new EventDelegate(OnModsButtonClicked));
+                uiButton.onClick.Add(new EventDelegate(clickHandler));
                 uiButton.isEnabled = true;
             }
 
@@ -122,7 +180,7 @@ namespace JimeMods
             }
 
             clone.transform.localScale = Vector3.one;
-            clone.transform.localPosition = restingPosition;
+            clone.transform.localPosition = targetPosition;
             return clone;
         }
 
@@ -150,6 +208,19 @@ namespace JimeMods
             return new Vector3(rightX, topY, 0f);
         }
 
+        private static float ComputeVerticalStep(SlidingElement[] buttons)
+        {
+            if (buttons != null && buttons.Length > 1 && buttons[0] != null && buttons[1] != null)
+            {
+                float delta = Mathf.Abs(buttons[0].transform.localPosition.y - buttons[1].transform.localPosition.y);
+                if (delta > 20f && delta < 200f)
+                {
+                    return delta;
+                }
+            }
+            return 75f;
+        }
+
         private static void OnModsButtonClicked()
         {
             if (SingletonBehaviour<AudioController>.Instance != null)
@@ -164,15 +235,38 @@ namespace JimeMods
             }
         }
 
+        private static void OnMissionsButtonClicked()
+        {
+            if (SingletonBehaviour<AudioController>.Instance != null)
+            {
+                SingletonBehaviour<AudioController>.Instance.PlayDefaultButtonSound(next: true);
+            }
+
+            Action handler = MissionsButtonClicked;
+            if (handler != null)
+            {
+                handler();
+            }
+        }
+
         [HarmonyPatch(typeof(StartUpMenuController), "ButtonsVisibility")]
         public static class ButtonsVisibilityPatch
         {
             public static void Postfix(StartUpMenuController __instance, bool show)
             {
-                if (__instance == activeController && activeModsButton != null)
+                if (__instance == activeController)
                 {
-                    activeModsButton.transform.localPosition = restingPosition;
-                    activeModsButton.SetActive(show);
+                    menuButtonsVisible = show;
+                    if (activeModsButton != null)
+                    {
+                        activeModsButton.transform.localPosition = restingPosition;
+                        activeModsButton.SetActive(show);
+                    }
+                    if (activeMissionsButton != null)
+                    {
+                        activeMissionsButton.transform.localPosition = missionsRestingPosition;
+                        activeMissionsButton.SetActive(show && ModPreferences.IsEnabled(Feature.MissionSelector));
+                    }
                 }
             }
         }
@@ -182,20 +276,34 @@ namespace JimeMods
         {
             public static void Postfix(SlidingElement __instance, bool farther)
             {
-                if (activeController == null || activeModsButton == null ||
-                    activeController.MenuButtons == null || activeController.MenuButtons.Length == 0)
+                if (activeController == null || activeController.MenuButtons == null || activeController.MenuButtons.Length == 0)
                 {
                     return;
                 }
 
                 if (__instance == activeController.MenuButtons[0])
                 {
-                    SlidingElement modsSliding = activeModsButton.GetComponent<SlidingElement>();
-                    if (modsSliding != null && modsSliding != __instance)
+                    menuButtonsVisible = true;
+                    if (activeModsButton != null)
                     {
-                        activeModsButton.transform.localPosition = restingPosition;
-                        activeModsButton.SetActive(true);
-                        activeController.StartCoroutine(modsSliding.SlidingInAnimation(new Vector3(-300f, 0f, 0f), farther));
+                        SlidingElement modsSliding = activeModsButton.GetComponent<SlidingElement>();
+                        if (modsSliding != null && modsSliding != __instance)
+                        {
+                            activeModsButton.transform.localPosition = restingPosition;
+                            activeModsButton.SetActive(true);
+                            activeController.StartCoroutine(modsSliding.SlidingInAnimation(new Vector3(-300f, 0f, 0f), farther));
+                        }
+                    }
+
+                    if (activeMissionsButton != null && ModPreferences.IsEnabled(Feature.MissionSelector))
+                    {
+                        SlidingElement missionsSliding = activeMissionsButton.GetComponent<SlidingElement>();
+                        if (missionsSliding != null && missionsSliding != __instance)
+                        {
+                            activeMissionsButton.transform.localPosition = missionsRestingPosition;
+                            activeMissionsButton.SetActive(true);
+                            activeController.StartCoroutine(missionsSliding.SlidingInAnimation(new Vector3(-300f, 0f, 0f), farther));
+                        }
                     }
                 }
             }

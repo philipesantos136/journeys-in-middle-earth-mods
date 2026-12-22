@@ -149,14 +149,14 @@ namespace JimeMods
                 if (bgWidget != null)
                 {
                     bgWidget.width = 600;
-                    bgWidget.height = 380;
+                    bgWidget.height = 490;
                     bgDepth = bgWidget.depth;
                 }
 
                 BoxCollider bgCollider = bg.GetComponent<BoxCollider>();
                 if (bgCollider != null)
                 {
-                    bgCollider.size = new Vector3(600f, 380f, 0f);
+                    bgCollider.size = new Vector3(600f, 490f, 0f);
                 }
             }
 
@@ -170,7 +170,7 @@ namespace JimeMods
                 ClearAnchors(title);
                 StripLocalizers(title);
                 title.transform.localScale = Vector3.one;
-                title.transform.localPosition = new Vector3(0f, 138f, 0f);
+                title.transform.localPosition = new Vector3(0f, 188f, 0f);
 
                 UILabel titleLabel = title.GetComponent<UILabel>();
                 if (titleLabel != null)
@@ -185,8 +185,10 @@ namespace JimeMods
             if (srcToggle != null && srcToggle.parent != null)
             {
                 GameObject rowTemplate = srcToggle.parent.gameObject;
-                CreateToggleRow(modal.transform, rowTemplate, "Toggle_Radagast", "Radagast, o Castanho", Feature.Radagast, 40f, bgDepth + 5);
-                CreateToggleRow(modal.transform, rowTemplate, "Toggle_SevenPlayers", "Suporte a 7 Jogadores", Feature.SevenPlayers, -25f, bgDepth + 5);
+                CreateToggleRow(modal.transform, rowTemplate, "Toggle_Radagast", "Radagast, o Castanho", Feature.Radagast, 95f, bgDepth + 5);
+                CreateToggleRow(modal.transform, rowTemplate, "Toggle_SevenPlayers", "Suporte a 7 Jogadores", Feature.SevenPlayers, 35f, bgDepth + 5);
+                CreateToggleRow(modal.transform, rowTemplate, "Toggle_CustomCampaign", "Campanha Customizada (Dev)", Feature.CustomCampaign, -25f, bgDepth + 5);
+                CreateToggleRow(modal.transform, rowTemplate, "Toggle_MissionSelector", "Seletor de Missões (Debug)", Feature.MissionSelector, -85f, bgDepth + 5);
             }
 
             // 5. Botao Fechar clonado de um botao nativo do menu principal
@@ -265,6 +267,14 @@ namespace JimeMods
                     if (UIToggle.current == capturedToggle)
                     {
                         ModPreferences.SetEnabled(capturedFeature, capturedToggle.value);
+                        if (capturedFeature == Feature.MissionSelector)
+                        {
+                            StartUpMenuPatch.RefreshMissionButtonVisibility();
+                            if (!capturedToggle.value)
+                            {
+                                MissionSelectorModal.CloseModal();
+                            }
+                        }
                     }
                 }));
             }
@@ -291,7 +301,7 @@ namespace JimeMods
             }
 
             closeBtn.transform.localScale = Vector3.one;
-            closeBtn.transform.localPosition = new Vector3(0f, -128f, 0f);
+            closeBtn.transform.localPosition = new Vector3(0f, -182f, 0f);
 
             UILabel label = closeBtn.GetComponentInChildren<UILabel>(true);
             if (label != null)
@@ -327,6 +337,8 @@ namespace JimeMods
         {
             RefreshRowToggle(modal.transform, "Toggle_Radagast", Feature.Radagast);
             RefreshRowToggle(modal.transform, "Toggle_SevenPlayers", Feature.SevenPlayers);
+            RefreshRowToggle(modal.transform, "Toggle_CustomCampaign", Feature.CustomCampaign);
+            RefreshRowToggle(modal.transform, "Toggle_MissionSelector", Feature.MissionSelector);
         }
 
         private static void RefreshRowToggle(Transform root, string rowName, Feature feature)

@@ -22,6 +22,8 @@ namespace JimeMods
         private void Awake()
         {
             ModsModal.Register();
+            MissionSelectorModal.Register();
+            Chapter1Controller.RegisterSceneHooks();
             harmony = new Harmony(PluginGuid);
             // PatchAll percorre somente este assembly: aplicar patches alheios duplicaria os
             // deles.
@@ -36,6 +38,8 @@ namespace JimeMods
 
         private void OnDestroy()
         {
+            Chapter1Controller.UnregisterSceneHooks();
+            MissionSelectorModal.Unregister();
             ModsModal.Unregister();
             if (harmony == null)
             {
@@ -58,7 +62,9 @@ namespace JimeMods
         {
             return PluginName + " " + PluginVersion + " carregado; " +
                 "Radagast=" + ModPreferences.IsEnabled(Feature.Radagast) + ", " +
-                "SevenPlayers=" + ModPreferences.IsEnabled(Feature.SevenPlayers);
+                "SevenPlayers=" + ModPreferences.IsEnabled(Feature.SevenPlayers) + ", " +
+                "CustomCampaign=" + ModPreferences.IsEnabled(Feature.CustomCampaign) + ", " +
+                "MissionSelector=" + ModPreferences.IsEnabled(Feature.MissionSelector);
         }
     }
 }
