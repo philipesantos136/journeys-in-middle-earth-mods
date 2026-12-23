@@ -168,11 +168,33 @@ Mapa de jornada grande puro (`AdventureTypes.Normal`, `11–16` peças escalando
 | Extra `6p` (`ExtraGlade`) | `404A` | `JME08` | `308A` | Clareira de flores e emboscada (`0 Lore`) |
 | Extra `7p` (`ExtraBattlefield`) | `320A` | `JME08` | `301A` | Campo de batalha antigo e uruks (`0 Lore`) |
 
+## Catálogo Passagem Alta / Gigantes de Pedra — Capítulo 3 (`9903`, `JME01 + JME05 + JME08`)
+Mapa de jornada grande híbrido (`AdventureTypes.Normal`, `11–16` peças escalando em `9 + jogadores`, zero colisão de número físico `A/B`), definido em `runtime/Chapter3Rules.cs` com fallback exclusivo `JME01`:
+
+| Função / Ato | Peça Principal | Origem | Fallback `JME01` | Uso / Terreno |
+| :--- | :--- | :--- | :--- | :--- |
+| Início (`Start`) | `200A` | `JME01` | `200A` | Vereda pedregosa na encosta |
+| Ponte (`StoneBridge`) | `202B` | `JME01` | `202B` | Ponte de pedra sobre corredeiras (`Terrain_Fog`, divisor) |
+| Arroio (`RidgeRiver`) | `209A` | `JME01` | `209A` | Arroio gelado na crista (`Stream: 2`, `Terrain_Rocks`) |
+| Pináculo (`RazorSpire`) | `311A` | `JME05` | `207A` | Pináculo afiado (`Stream: 2`, conecta com `209A`, `Terrain_Fog`) |
+| Paredões (`SteepCrags`) | `402A` | `JME05` | `302A` | Paredões íngremes com teias (`Terrain_Web`) |
+| Ventania (`WindSweptRock`) | `201A` | `JME01` | `201A` | Rocha dos Gigantes de Pedra (`Terrain_Rocks`, divisor) |
+| Pontes (`RuinedBridges`) | `305B` | `JME01` | `305B` | Passarelas arruinadas (`Terrain_Log`, alvo preferencial de colapso) |
+| Estátuas (`StatueRidge`) | `227A` | `JME05` | `304A` | Estátuas antigas na crista (`Hexagon_Darkness`) |
+| Enxofre (`SulphurRocks`) | `215A` | `JME05` | `306A` | Fendas fumegantes (`Terrain_Pit`) |
+| Abrigo (`ShelterMouth`) | `214B` | `JME05` | `206A` | Boca seca da caverna (`13 Std + 4 Passage + 9 Blocked`, `Terrain_Fire`) |
+| Rachadura (`GoblinCrack`) | `213B` | `JME05` | `208A` | Fundo escuro da caverna (`16 Blocked + 6 Passage`), encaixado em `214B` (`Terrain_Fire`, `Hexagon_Darkness`) |
+| Extra `3p` (`ExtraHighPass`) | `403A` | `JME05` | `103A` | Desfiladeiro alto com nascente (`Stream: 2`, `Terrain_Bushes`, `0 Lore`) |
+| Extra `4p` (`ExtraCastleRuins`) | `400B` | `JME01` | `400B` | Ruínas da fortaleza (`0 Lore`) |
+| Extra `5p` (`ExtraGarrison`) | `226A` | `JME05` | `307A` | Posto de guarnição abandonado (`0 Lore`) |
+| Extra `6p` (`ExtraTowerRuins`) | `103B` | `JME01` | `301A` | Torre partida na neblina (`0 Lore`) |
+| Extra `7p` (`ExtraMountainLake`) | `308A` | `JME01` | `308A` | Lago sombrio de altitude (`0 Lore`) |
+
 ## Topologia Multi-Frente Híbrida e Continuidade Visual (`runtime/MapTopologyRules.cs` + `src/CustomMissionEngine.cs`)
 - **Quantidade de frentes:** `2` frentes para mapas de `6–8` peças (Cap. 1 em `2–4` jogadores) e `3` frentes para `9–16` peças (Cap. 1 em `5–7` jogadores e todo o Cap. 2), com fallback automático para `2` caso a geometria de arestas impeça uma 3ª raiz conectada a `Section_0`.
 - **Arquitetura híbrida ("nem Y, nem O"):** cada frente forma um cluster regional compacto em múltiplas arestas montável em mesa física, mas uma das frentes é designada como **rota semi-isolada** (priorizando pontes, ruínas ou colinas como portal de entrada e proibindo atalhos cruzados com as demais frentes) e as demais permitem no máximo `1` ligação cruzada, evitando fechar um anel "O" centralizado ao redor do início.
-- **Continuidade visual estrita de arestas (`CanEdgesMatchVisually` + `IsWaterwayCorridorBlocked`):** impede que `Blocked` (paredes negras de caverna) toque floresta (`Standard`) ou água (`Stream`/`Water`/`Shore`), restringe `Passage` a `Passage` (`311B <-> 212B`), prioriza pareamentos contínuos de água (`314A <-> 401A`, `207A <-> 303A`, `205B <-> 304B <-> 400A`) e protege corredores abertos nas bocas de rios/pontes (`403B`).
-- **Imprevisibilidade e pistas visuais dinâmicas:** a frente do objetivo principal (Bolsão no Cap. 1; Clareira/Toca dos Trolls no Cap. 2) é sorteada por partida com base na `seed`, mantendo ao menos 1 peça sob névoa atrás de cada raiz no turno 1. Após investigações intermediárias bem-sucedidas, o menor caminho BFS indica dinamicamente o próximo marco visual em sépia na rota real até o objetivo (`MapTopologyRules.FindNextLandmarkSectionOnPath` e `GetLandmarkPhraseForTileId`).
+- **Continuidade visual estrita de arestas (`CanEdgesMatchVisually` + `IsWaterwayCorridorBlocked`):** impede que `Blocked` (paredes negras de caverna) toque floresta (`Standard`) ou água (`Stream`/`Water`/`Shore`), restringe `Passage` a `Passage` (`311B <-> 212B` no Cap. 2 e `214B <-> 213B` no Cap. 3), prioriza pareamentos contínuos de água (`314A <-> 401A`, `209A <-> 311A`, `403A`, `207A <-> 303A`, `205B <-> 304B <-> 400A`) e protege corredores abertos nas bocas de rios/pontes (`403B`, `202B`).
+- **Imprevisibilidade e pistas visuais dinâmicas:** a frente do objetivo principal (Bolsão no Cap. 1; Clareira/Toca dos Trolls no Cap. 2; Abrigo/Rachadura no Cap. 3) é sorteada por partida com base na `seed`, mantendo ao menos 1 peça sob névoa atrás de cada raiz no turno 1. Após investigações intermediárias bem-sucedidas, o menor caminho BFS indica dinamicamente o próximo marco visual em sépia na rota real até o objetivo (`MapTopologyRules.FindNextLandmarkSectionOnPath` e `GetLandmarkPhraseForTileId`).
 
 ## Consequências
 * **Padronização de Conteúdo Customizado**: Facilita a criação de mapas customizados (ADR 013), permitindo que modders configurem novos capítulos apontando para os IDs corretos e reaproveitando os prefabs de tiles originais com a garantia de que as mecânicas de encontro (como buscas urbanas) funcionarão corretamente.

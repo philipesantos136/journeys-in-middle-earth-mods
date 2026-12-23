@@ -2266,8 +2266,8 @@ namespace JimeMods
                     serialized.CompletedAdventureIds.Add(Chapter2Rules.AdventureId);
                 }
 
-                // Mantem CurrentAdventureId valido (9902) para LevelLoader.CoroutineGameToRestScene ate o Cap 3 existir.
-                serialized.CurrentAdventureId = Chapter2Rules.AdventureId;
+                // Encadeia diretamente para o Capitulo 3 (Passagem Alta) apos a tela de descanso.
+                serialized.CurrentAdventureId = Chapter3Rules.AdventureId;
                 serialized.RestTextOverride = null;
             }
 

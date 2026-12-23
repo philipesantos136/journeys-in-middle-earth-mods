@@ -25,7 +25,7 @@ Assert-Equal ([JimeMods.MissionSelectorRules]::MaxHeroesWithoutMod) 5 'MaxHeroes
 Assert-Equal ([JimeMods.MissionSelectorRules]::MaxHeroesWithMod) 7 'MaxHeroesWithMod'
 Assert-Equal ([JimeMods.MissionSelectorRules]::DebugSaveSlotIndex) -1 'DebugSaveSlotIndex'
 Assert-Equal ([JimeMods.MissionSelectorRules]::PreferredCampaignId) 99 'PreferredCampaignId'
-Assert-Equal ([JimeMods.MissionSelectorRules]::PreferredCustomAdventureId) 9902 'PreferredCustomAdventureId'
+Assert-Equal ([JimeMods.MissionSelectorRules]::PreferredCustomAdventureId) 9903 'PreferredCustomAdventureId'
 
 # 2. ClampHeroCount
 Assert-Equal ([JimeMods.MissionSelectorRules]::ClampHeroCount(0, $false)) 2 'Clamp low without mod'
@@ -50,8 +50,8 @@ Assert-Equal ([JimeMods.MissionSelectorRules]::FindPreferredCampaignIndex([int[]
 
 # 5. FindInitialMissionIndex
 $customAdvs = [int[]]@(9901, 9902, 9903)
-Assert-Equal ([JimeMods.MissionSelectorRules]::FindInitialMissionIndex(99, $customAdvs)) 1 'Campaign 99 prefers 9902'
-Assert-Equal ([JimeMods.MissionSelectorRules]::FindInitialMissionIndex(99, [int[]]@(9901))) 0 'Campaign 99 without 9902 falls back to 0'
+Assert-Equal ([JimeMods.MissionSelectorRules]::FindInitialMissionIndex(99, $customAdvs)) 2 'Campaign 99 prefers 9903'
+Assert-Equal ([JimeMods.MissionSelectorRules]::FindInitialMissionIndex(99, [int[]]@(9901))) 0 'Campaign 99 without 9903 falls back to 0'
 Assert-Equal ([JimeMods.MissionSelectorRules]::FindInitialMissionIndex(1, $customAdvs)) 0 'Other campaign starts at 0'
 Assert-Equal ([JimeMods.MissionSelectorRules]::FindInitialMissionIndex(99, [int[]]@())) 0 'Empty adventures'
 
@@ -72,6 +72,7 @@ Assert-Equal ([JimeMods.MissionSelectorRules]::BuildMissionTitleLine(1, '', 9901
 # 8. IsCustomManagedAdventureId
 Assert-True ([JimeMods.MissionSelectorRules]::IsCustomManagedAdventureId(9901)) '9901 is custom managed'
 Assert-True ([JimeMods.MissionSelectorRules]::IsCustomManagedAdventureId(9902)) '9902 is custom managed'
+Assert-True ([JimeMods.MissionSelectorRules]::IsCustomManagedAdventureId(9903)) '9903 is custom managed'
 Assert-True (-not [JimeMods.MissionSelectorRules]::IsCustomManagedAdventureId(101)) '101 is not custom managed'
 
 # 9. Guardrails estaticos nos arquivos de runtime

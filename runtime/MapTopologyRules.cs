@@ -72,7 +72,11 @@ namespace JimeMods
                    tileId == "201B" ||
                    tileId == "306A" ||
                    tileId == "303A" ||
-                   tileId == "205B";
+                   tileId == "205B" ||
+                   tileId == "202B" ||
+                   tileId == "305B" ||
+                   tileId == "201A" ||
+                   tileId == "311A";
         }
 
         public static int CalculateBranchCount(int totalTiles)
@@ -306,6 +310,27 @@ namespace JimeMods
         {
             if (string.IsNullOrEmpty(tileId))
             {
+                return "da trilha enevoada";
+            }
+
+            if (adventureId == 9903)
+            {
+                if (tileId == "200A") return "da vereda pedregosa na encosta";
+                if (tileId == "202B") return "da ponte de pedra sobre as corredeiras";
+                if (tileId == "209A") return "do arroio gelado na crista";
+                if (tileId == "311A" || tileId == "207A") return "do pináculo cortante batido pelo vento";
+                if (tileId == "402A" || tileId == "302A") return "dos paredões íngremes";
+                if (tileId == "201A") return "da rocha açoitada pela tormenta";
+                if (tileId == "305B") return "das pontes arruinadas sobre o abismo";
+                if (tileId == "227A" || tileId == "304A") return "das estátuas partidas na cordilheira";
+                if (tileId == "215A" || tileId == "306A") return "das rochas fumegantes de enxofre";
+                if (tileId == "214B" || tileId == "206A") return "da fenda do abrigo seco";
+                if (tileId == "213B" || tileId == "208A") return "da rachadura escura no fundo da caverna";
+                if (tileId == "403A" || tileId == "103A") return "do desfiladeiro alto junto à nascente";
+                if (tileId == "400B") return "das ruínas da antiga fortaleza";
+                if (tileId == "226A" || tileId == "307A") return "do posto de guarnição abandonado";
+                if (tileId == "103B" || tileId == "301A") return "da torre partida na neblina";
+                if (tileId == "308A") return "do lago sombrio de altitude";
                 return "da trilha enevoada";
             }
 

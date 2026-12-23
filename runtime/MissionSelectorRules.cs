@@ -11,7 +11,9 @@ namespace JimeMods
         public const int DebugSaveSlotIndex = -1;
         public const int PreferredCampaignId = 99;
         public const int CustomChapter1AdventureId = 9901;
-        public const int PreferredCustomAdventureId = 9902;
+        public const int CustomChapter2AdventureId = 9902;
+        public const int CustomChapter3AdventureId = 9903;
+        public const int PreferredCustomAdventureId = 9903;
 
         public static int ClampHeroCount(int count, bool sevenPlayersEnabled)
         {
@@ -101,7 +103,9 @@ namespace JimeMods
 
         public static bool IsCustomManagedAdventureId(int adventureId)
         {
-            return adventureId == CustomChapter1AdventureId || adventureId == PreferredCustomAdventureId;
+            return adventureId == CustomChapter1AdventureId ||
+                   adventureId == CustomChapter2AdventureId ||
+                   adventureId == CustomChapter3AdventureId;
         }
     }
 }

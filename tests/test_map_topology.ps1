@@ -105,6 +105,10 @@ Assert-Equal ([JimeMods.MapTopologyRules]::FindNextLandmarkSectionOnPath($parent
 # 5. GetLandmarkPhraseForTileId
 Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('403B', 9902)) 'da ponte de madeira sobre o rio' 'Ch2 bridge 403B'
 Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('210A', 9902)) 'do lamaçal fundo' 'Ch2 mud 210A'
+Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('202B', 9903)) 'da ponte de pedra sobre as corredeiras' 'Ch3 bridge 202B'
+Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('311A', 9903)) 'do pináculo cortante batido pelo vento' 'Ch3 spire 311A'
+Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('214B', 9903)) 'da fenda do abrigo seco' 'Ch3 shelter 214B'
+Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('213B', 9903)) 'da rachadura escura no fundo da caverna' 'Ch3 crack 213B'
 Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('300B', 9901)) 'da praça da vila' 'Ch1 square 300B'
 Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('207A', 9901)) 'da pequena ponte sobre o riacho' 'Ch1 bridge 207A'
 Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('999Z', 9902)) 'da trilha enevoada' 'Fallback phrase'
@@ -125,6 +129,8 @@ Assert-True (-not [JimeMods.MapTopologyRules]::IsWalkableVisualConnection(700, $
 Assert-True ([JimeMods.MapTopologyRules]::IsWalkableVisualConnection(600, $true, 600, $true)) 'Passage(open) <-> Passage(open) walkable'
 Assert-True ([JimeMods.MapTopologyRules]::IsChokepointOrDividerTileId('403B')) '403B is divider tile'
 Assert-True ([JimeMods.MapTopologyRules]::IsChokepointOrDividerTileId('207A')) '207A is divider tile'
+Assert-True ([JimeMods.MapTopologyRules]::IsChokepointOrDividerTileId('202B')) '202B is divider tile'
+Assert-True ([JimeMods.MapTopologyRules]::IsChokepointOrDividerTileId('305B')) '305B is divider tile'
 Assert-True (-not [JimeMods.MapTopologyRules]::IsChokepointOrDividerTileId('203A')) '203A is not divider tile'
 Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('314A', 9902)) 'do lamaçal fundo' 'Ch2 mud 314A'
 
@@ -174,6 +180,7 @@ Assert-True ($climaxClean -gt $climaxDangling) 'Compact climax prefers interlock
 $engineSrc = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'src\CustomMissionEngine.cs')
 $ch1Src = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'src\Chapter1Controller.cs')
 $ch2Src = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'src\Chapter2Controller.cs')
+$ch3Src = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'src\Chapter3Controller.cs')
 
 Assert-True ($engineSrc -match 'TileBoundsDirtyField') 'CustomMissionEngine.cs must define TileBoundsDirtyField'
 Assert-True ($engineSrc -match 'MarkSectionBoundsDirty') 'CustomMissionEngine.cs must define MarkSectionBoundsDirty'
@@ -203,7 +210,7 @@ Assert-True $ch1ResetMatch.Success 'Chapter1Controller.ResetAndPersistState foun
 $ch1ResetBody = $ch1ResetMatch.Groups['body'].Value
 Assert-True ($ch1ResetBody -match 'SyncBagEndSectionIdFromPlan\(\)') 'Chapter1Controller.ResetAndPersistState must call SyncBagEndSectionIdFromPlan()'
 
-foreach ($pair in @(@{ Name = 'Chapter1Controller.cs'; Src = $ch1Src }, @{ Name = 'Chapter2Controller.cs'; Src = $ch2Src })) {
+foreach ($pair in @(@{ Name = 'Chapter1Controller.cs'; Src = $ch1Src }, @{ Name = 'Chapter2Controller.cs'; Src = $ch2Src }, @{ Name = 'Chapter3Controller.cs'; Src = $ch3Src })) {
     Assert-True ($pair.Src -match 'MapTopologyRules\.CalculateBranchCount') "$($pair.Name) must call MapTopologyRules.CalculateBranchCount"
     Assert-True ($pair.Src -match 'MapTopologyRules\.BuildBranchAssignmentPlan') "$($pair.Name) must call MapTopologyRules.BuildBranchAssignmentPlan"
     Assert-True ($pair.Src -match 'MapTopologyRules\.FindNextLandmarkSectionOnPath') "$($pair.Name) must call MapTopologyRules.FindNextLandmarkSectionOnPath"

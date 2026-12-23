@@ -185,6 +185,29 @@ if (Test-Path $ch2Path) {
     }
 }
 
+# 8. Guardrails especificos do Capitulo 3 (terreno colapsavel, inimigos oficiais e marcos na Fase da Sombra)
+$ch3Path = Join-Path $srcRoot 'Chapter3Controller.cs'
+if (Test-Path $ch3Path) {
+    $ch3Code = Strip-Comments (Get-Content -Raw -Encoding UTF8 $ch3Path)
+    $originIdx3 = $ch3Code.IndexOf('TileSpace originSpace = node != null ? node.Space : null;')
+    $destroyIdx3 = $ch3Code.IndexOf('DestroyChapterNode(node);')
+    if ($originIdx3 -lt 0 -or $destroyIdx3 -lt 0 -or $originIdx3 -ge $destroyIdx3) {
+        Add-Failure 'Chapter3Controller.cs must capture originSpace BEFORE DestroyChapterNode(node)'
+    }
+    if ($ch3Code -notmatch 'CustomMissionEngine\.CoroutineAnnounceAndPlaceEnemyGroup') {
+        Add-Failure 'Chapter3Controller.cs must call CustomMissionEngine.CoroutineAnnounceAndPlaceEnemyGroup'
+    }
+    if ($ch3Code -notmatch 'CustomMissionEngine\.RegisterCustomThreatEvent') {
+        Add-Failure 'Chapter3Controller.cs must call CustomMissionEngine.RegisterCustomThreatEvent'
+    }
+    if ($ch3Code -notmatch 'Chapter3Rules\.SelectCollapsibleSectionId') {
+        Add-Failure 'Chapter3Controller.cs must call Chapter3Rules.SelectCollapsibleSectionId'
+    }
+    if ($ch3Code -notmatch 'SetVisibility\s*\(\s*false\s*,\s*true\s*\)') {
+        Add-Failure 'Chapter3Controller.cs must use HideTile native SetVisibility(false, true)'
+    }
+}
+
 if ($failures.Count -gt 0) {
     Write-Output "Custom mission engine guardrails: FAIL ($($failures.Count) problemas)"
     foreach ($f in $failures) {

@@ -37,6 +37,7 @@ namespace JimeMods
         private static CampaignModel CachedCampaign;
         private static AdventureModel CachedCh1Adventure;
         private static AdventureModel CachedCh2Adventure;
+        private static AdventureModel CachedCh3Adventure;
         private static readonly FieldInfo AllCampaignsField = typeof(UserCollectionManager).GetField("s_allCampaigns", BindingFlags.Static | BindingFlags.NonPublic);
         private static readonly FieldInfo OwnedCampaignsField = typeof(UserCollectionManager).GetField("s_ownedCampaigns", BindingFlags.Static | BindingFlags.NonPublic);
         private static readonly FieldInfo AllStoryQuestsField = typeof(UserCollectionManager).GetField("s_allStoryQuests", BindingFlags.Static | BindingFlags.NonPublic);
@@ -164,6 +165,7 @@ namespace JimeMods
 
             Chapter1Localization.RegisterAll();
             Chapter2Localization.RegisterAll();
+            Chapter3Localization.RegisterAll();
 
             CampaignModel existing = FindCampaign(database, Chapter1Rules.CampaignId);
             if (existing != null && existing.Adventures != null && existing.Adventures.Length > 0 && existing.Adventures[0] != null)
@@ -181,9 +183,11 @@ namespace JimeMods
                         ThreatLimitField.SetValue(existingAdv, Chapter1Rules.GetThreatLimit(2));
                     }
                     AdventureModel ch2Existing = EnsureChapter2Adventure(database, existing);
+                    AdventureModel ch3Existing = EnsureChapter3Adventure(database, existing);
                     CachedCampaign = existing;
                     CachedCh1Adventure = existingAdv;
                     CachedCh2Adventure = ch2Existing;
+                    CachedCh3Adventure = ch3Existing;
                     EnsureCustomAdventuresRegisteredInCollection();
                     return;
                 }
@@ -281,9 +285,12 @@ namespace JimeMods
 
                 adv.BoardSettings = CreateBagEndBoardSettings();
                 AdventureModel adv2 = CreateChapter2AdventureModel(database);
-                campaign.Adventures = adv2 != null
-                    ? new AdventureModel[] { adv, adv2 }
-                    : new AdventureModel[] { adv };
+                AdventureModel adv3 = CreateChapter3AdventureModel(database);
+                List<AdventureModel> injectedAdvs = new List<AdventureModel>(3);
+                injectedAdvs.Add(adv);
+                if (adv2 != null) injectedAdvs.Add(adv2);
+                if (adv3 != null) injectedAdvs.Add(adv3);
+                campaign.Adventures = injectedAdvs.ToArray();
 
                 CampaignModel[] expanded = new CampaignModel[database.Campaigns.Length + 1];
                 Array.Copy(database.Campaigns, expanded, database.Campaigns.Length);
@@ -293,8 +300,9 @@ namespace JimeMods
                 CachedCampaign = campaign;
                 CachedCh1Adventure = adv;
                 CachedCh2Adventure = adv2;
+                CachedCh3Adventure = adv3;
                 EnsureCustomAdventuresRegisteredInCollection();
-                Debug.Log("[JimeMods.Ch1] Campanha 99 (9901 + 9902) injetada via Harmony.");
+                Debug.Log("[JimeMods.Ch1] Campanha 99 (9901 + 9902 + 9903) injetada via Harmony.");
             }
             catch (Exception ex)
             {
@@ -382,6 +390,86 @@ namespace JimeMods
             }
         }
 
+        private static AdventureModel EnsureChapter3Adventure(JIME_Database database, CampaignModel campaign)
+        {
+            if (campaign == null)
+            {
+                return null;
+            }
+            if (campaign.Adventures != null)
+            {
+                for (int i = 0; i < campaign.Adventures.Length; i++)
+                {
+                    AdventureModel a = campaign.Adventures[i];
+                    if (a != null && a.Id == Chapter3Rules.AdventureId)
+                    {
+                        ConfigureChapter3AdventureModel(database, a);
+                        return a;
+                    }
+                }
+            }
+            AdventureModel adv3 = CreateChapter3AdventureModel(database);
+            if (adv3 == null)
+            {
+                return null;
+            }
+            int oldLen = campaign.Adventures != null ? campaign.Adventures.Length : 0;
+            AdventureModel[] expanded = new AdventureModel[oldLen + 1];
+            if (oldLen > 0)
+            {
+                Array.Copy(campaign.Adventures, expanded, oldLen);
+            }
+            expanded[oldLen] = adv3;
+            campaign.Adventures = expanded;
+            return adv3;
+        }
+
+        private static AdventureModel CreateChapter3AdventureModel(JIME_Database database)
+        {
+            AdventureModel adv3 = ScriptableObject.CreateInstance<AdventureModel>();
+            adv3.name = "9903_An_Unexpected_Journey_Chapter_3";
+            if (ModelIdField != null)
+            {
+                ModelIdField.SetValue(adv3, Chapter3Rules.AdventureId);
+            }
+            ConfigureChapter3AdventureModel(database, adv3);
+            return adv3;
+        }
+
+        private static void ConfigureChapter3AdventureModel(JIME_Database database, AdventureModel adv3)
+        {
+            if (adv3 == null)
+            {
+                return;
+            }
+            adv3.Type = AdventureTypes.Normal;
+            adv3.NameKey = "ADVENTURE_UNEXPECTED_JOURNEY_3_NAME";
+            adv3.LocationKey = "ADVENTURE_UNEXPECTED_JOURNEY_3_LOC";
+            adv3.RestStoryKey = "ADVENTURE_UNEXPECTED_JOURNEY_3_REST";
+            adv3.RestAreaType = RestAreaTypes.Dungeon;
+            adv3.ThreatLimitScaledPerPlayer = false;
+            if (ThreatLimitField != null)
+            {
+                ThreatLimitField.SetValue(adv3, Chapter3Rules.GetThreatLimit(2));
+            }
+            adv3.CanFail = true;
+            adv3.IsFinale = false;
+            adv3.IsPreGenerated = false;
+            adv3.DisableDarkness = false;
+            adv3.StartingEnemyReserveList = new EnemyQuantity[0];
+            adv3.RequiredProducts = new ProductModel[0];
+            adv3.BoardSettings = new BattleboardSettings[0];
+
+            AdventureModel normalRef = FindFirstAdventureWithPrefab(database, AdventureTypes.Normal);
+            if (normalRef != null)
+            {
+                adv3.Prefab = normalRef.Prefab;
+                adv3.LocationArt = normalRef.LocationArt;
+                adv3.EncounterTraitsFilter = normalRef.EncounterTraitsFilter;
+                adv3.GlobalEnemyFilter = normalRef.GlobalEnemyFilter;
+            }
+        }
+
         public static void EnsureCustomAdventuresRegisteredInCollection()
         {
             if (!ModPreferences.IsEnabled(Feature.CustomCampaign))
@@ -394,6 +482,8 @@ namespace JimeMods
             RegisterUniqueInStaticList(OwnedStoryQuestsField, CachedCh1Adventure);
             RegisterUniqueInStaticList(AllStoryQuestsField, CachedCh2Adventure);
             RegisterUniqueInStaticList(OwnedStoryQuestsField, CachedCh2Adventure);
+            RegisterUniqueInStaticList(AllStoryQuestsField, CachedCh3Adventure);
+            RegisterUniqueInStaticList(OwnedStoryQuestsField, CachedCh3Adventure);
         }
 
         private static void RegisterUniqueInStaticList<T>(FieldInfo field, T item) where T : class
