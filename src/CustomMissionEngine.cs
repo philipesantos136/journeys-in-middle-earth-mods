@@ -26,16 +26,167 @@ namespace JimeMods
             public bool Valid;
             public int TotalTouchingEdges;
             public int WalkableTouchingEdges;
+            public int SameBranchTouchingEdges;
+            public int SameBranchTouchedSections;
             public int DistinctTouchedSections;
+            public int FeatureEdgeMatches;
+            public int CaveWallMatches;
+            public bool TouchesStartAny;
             public bool TouchesStartWalkable;
+            public bool TouchesOtherNonStartSection;
             public bool TouchesTargetBranch;
+            public bool TouchesForeignBranch;
+            public bool TouchesIsolatedBranch;
+        }
+
+        private struct EvaluatedSnap
+        {
+            public bool Found;
+            public int Tier;
+            public float Score;
+            public Section Target;
+            public EdgeData TargetEdge;
+            public EdgeData LocalEdge;
+            public bool UsedCrossBranchLink;
+        }
+
+        public static bool CanEdgesMatchVisually(Edge lhs, Edge rhs)
+        {
+            if (lhs == null || rhs == null)
+            {
+                return false;
+            }
+            return MapTopologyRules.CanEdgeTraitsMatchVisually(
+                (int)lhs.Traits,
+                lhs.IsPassageOpen,
+                (int)rhs.Traits,
+                rhs.IsPassageOpen);
+        }
+
+        public static bool IsWalkableVisualEdgeConnection(Edge lhs, Edge rhs)
+        {
+            if (lhs == null || rhs == null)
+            {
+                return false;
+            }
+            return MapTopologyRules.IsWalkableVisualConnection(
+                (int)lhs.Traits,
+                lhs.IsPassageOpen,
+                (int)rhs.Traits,
+                rhs.IsPassageOpen);
+        }
+
+        public static bool IsWaterwayCorridorBlocked(Section candidate, Map map)
+        {
+            if (candidate == null || map == null)
+            {
+                return false;
+            }
+
+            // 1. Verifica arestas de agua/rio/margem da propria peca candidata.
+            EdgeData[] candEdges = candidate.LocalOutsideEdges;
+            if (candEdges != null)
+            {
+                for (int i = 0; i < candEdges.Length; i++)
+                {
+                    EdgeData ed = candEdges[i];
+                    HexCoordinates hexA = candidate.GetHex(ed.TileId, ed.Coords, false);
+                    if (hexA == null || hexA.Tile == null) continue;
+                    int rotA = hexA.Tile.GetRotationIntervals(false);
+                    int globalDir = HexMath.RotateDirection(ed.DirectionIndex, rotA);
+                    Edge edgeA = hexA.Tile.GetEdge(hexA.GlobalCoords, globalDir, true);
+                    if (edgeA == null || !MapTopologyRules.IsWaterBearingEdgeTrait((int)edgeA.Traits)) continue;
+
+                    HexCube n1 = HexMath.GetCubeNeighbor(hexA.GlobalCoords, globalDir);
+                    if (map.GetHex(n1, true) != null)
+                    {
+                        // Ja pareado com outra peca de agua (Stream<->Stream ou ShoreL<->ShoreR).
+                        continue;
+                    }
+                    HexCube n2 = HexMath.GetCubeNeighbor(n1, globalDir);
+                    if (map.GetHex(n2, true) != null)
+                    {
+                        return true;
+                    }
+                    int foreignAroundN1 = 0;
+                    for (int k = 0; k < 6; k++)
+                    {
+                        HexCube nb = HexMath.GetCubeNeighbor(n1, k);
+                        if (map.GetHex(nb, true) != null)
+                        {
+                            foreignAroundN1++;
+                        }
+                    }
+                    if (foreignAroundN1 >= 2)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            // 2. Verifica se a candidata bloqueia o corredor aberto de alguma peca de agua ja posicionada no mapa.
+            if (map.Sections != null)
+            {
+                for (int s = 0; s < map.SectionCount; s++)
+                {
+                    Section sec = map.Sections[s];
+                    if (sec == null || sec.LocalOutsideEdges == null) continue;
+                    EdgeData[] secEdges = sec.LocalOutsideEdges;
+                    for (int i = 0; i < secEdges.Length; i++)
+                    {
+                        EdgeData ed = secEdges[i];
+                        HexCoordinates hexS = sec.GetHex(ed.TileId, ed.Coords, false);
+                        if (hexS == null || hexS.Tile == null) continue;
+                        int rotS = hexS.Tile.GetRotationIntervals(false);
+                        int globalDir = HexMath.RotateDirection(ed.DirectionIndex, rotS);
+                        Edge edgeS = hexS.Tile.GetEdge(hexS.GlobalCoords, globalDir, true);
+                        if (edgeS == null || !MapTopologyRules.IsWaterBearingEdgeTrait((int)edgeS.Traits)) continue;
+
+                        HexCube n1 = HexMath.GetCubeNeighbor(hexS.GlobalCoords, globalDir);
+                        if (map.GetHex(n1, true) != null || candidate.GetHex(n1, true) != null)
+                        {
+                            continue;
+                        }
+                        HexCube n2 = HexMath.GetCubeNeighbor(n1, globalDir);
+                        if (candidate.GetHex(n2, true) != null)
+                        {
+                            return true;
+                        }
+                        int foreignAroundN1 = 0;
+                        for (int k = 0; k < 6; k++)
+                        {
+                            HexCube nb = HexMath.GetCubeNeighbor(n1, k);
+                            if (candidate.GetHex(nb, true) != null)
+                            {
+                                foreignAroundN1++;
+                            }
+                            else
+                            {
+                                HexCoordinates occNb = map.GetHex(nb, true);
+                                if (occNb != null && occNb.Tile != null && occNb.Tile.Section != sec)
+                                {
+                                    foreignAroundN1++;
+                                }
+                            }
+                        }
+                        if (foreignAroundN1 >= 2)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
 
         private static PlacementTouchMetrics EvaluatePlacementTouches(
             Section candidate,
             Map map,
             Dictionary<int, int> sectionBranch,
-            int targetBranch)
+            int targetBranch,
+            int isolatedBranch,
+            bool strictVisual)
         {
             PlacementTouchMetrics metrics = default(PlacementTouchMetrics);
             EdgeData[] localOutsideEdges = candidate != null ? candidate.LocalOutsideEdges : null;
@@ -46,6 +197,7 @@ namespace JimeMods
             }
 
             List<int> touchedSections = new List<int>(4);
+            List<int> sameBranchSections = new List<int>(4);
             for (int i = 0; i < localOutsideEdges.Length; i++)
             {
                 EdgeData ed = localOutsideEdges[i];
@@ -65,13 +217,31 @@ namespace JimeMods
                 int globalDirB = HexMath.FlipDirection(globalDirA);
                 Edge edgeA = hexA.Tile.GetEdge(hexA.GlobalCoords, globalDirA, true);
                 Edge edgeB = hexB.Tile.GetEdge(hexB.GlobalCoords, globalDirB, true);
-                if (!Edge.CanMatch(edgeA, edgeB))
+                bool matched = strictVisual ? CanEdgesMatchVisually(edgeA, edgeB) : Edge.CanMatch(edgeA, edgeB);
+                if (!matched)
                 {
                     metrics.Valid = false;
                     return metrics;
                 }
 
                 metrics.TotalTouchingEdges++;
+                int traitA = edgeA != null ? (int)edgeA.Traits : -1;
+                int traitB = edgeB != null ? (int)edgeB.Traits : -1;
+                if (MapTopologyRules.IsVisualFeatureEdgeTrait(traitA))
+                {
+                    metrics.FeatureEdgeMatches++;
+                }
+                else if (traitA == MapTopologyRules.EdgeBlocked && traitB == MapTopologyRules.EdgeBlocked)
+                {
+                    metrics.CaveWallMatches++;
+                }
+
+                bool isWalkable = strictVisual ? IsWalkableVisualEdgeConnection(edgeA, edgeB) : Edge.IsConnection(edgeA, edgeB);
+                if (isWalkable)
+                {
+                    metrics.WalkableTouchingEdges++;
+                }
+
                 if (hexB.Tile.Section != null)
                 {
                     int nbSecId = hexB.Tile.Section.Id;
@@ -79,30 +249,53 @@ namespace JimeMods
                     {
                         touchedSections.Add(nbSecId);
                     }
-                    if (Edge.IsConnection(edgeA, edgeB))
+                    if (nbSecId == 0)
                     {
-                        metrics.WalkableTouchingEdges++;
-                        if (nbSecId == 0)
+                        metrics.TouchesStartAny = true;
+                        if (isWalkable)
                         {
                             metrics.TouchesStartWalkable = true;
                         }
-                        if (sectionBranch != null && targetBranch >= 0)
+                    }
+                    else
+                    {
+                        metrics.TouchesOtherNonStartSection = true;
+                        if (sectionBranch != null)
                         {
                             int br;
-                            if (sectionBranch.TryGetValue(nbSecId, out br) && br == targetBranch)
+                            if (sectionBranch.TryGetValue(nbSecId, out br))
                             {
-                                metrics.TouchesTargetBranch = true;
+                                if (targetBranch >= 0)
+                                {
+                                    if (br == targetBranch)
+                                    {
+                                        metrics.SameBranchTouchingEdges++;
+                                        if (!sameBranchSections.Contains(nbSecId))
+                                        {
+                                            sameBranchSections.Add(nbSecId);
+                                        }
+                                        if (isWalkable)
+                                        {
+                                            metrics.TouchesTargetBranch = true;
+                                        }
+                                    }
+                                    else
+                                    {
+                                        metrics.TouchesForeignBranch = true;
+                                    }
+                                }
+                                if (isolatedBranch >= 0 && br == isolatedBranch && br != targetBranch)
+                                {
+                                    metrics.TouchesIsolatedBranch = true;
+                                }
                             }
                         }
                     }
                 }
-                else if (Edge.IsConnection(edgeA, edgeB))
-                {
-                    metrics.WalkableTouchingEdges++;
-                }
             }
 
             metrics.DistinctTouchedSections = touchedSections.Count;
+            metrics.SameBranchTouchedSections = sameBranchSections.Count;
             metrics.Valid = true;
             return metrics;
         }
@@ -215,6 +408,9 @@ namespace JimeMods
             List<Vector3> existingRootCenters,
             System.Random rng,
             out Vector3 placedCenter,
+            int branchIndex = 0,
+            int isolatedBranch = -1,
+            Dictionary<int, int> sectionBranch = null,
             Action<Section> onAttached = null)
         {
             placedCenter = Vector3.zero;
@@ -253,9 +449,11 @@ namespace JimeMods
 
             Section startSec = map.GetSection(0);
             bool hasBest = false;
+            int bestTier = 0;
             float bestScore = float.NegativeInfinity;
             EdgeData bestTargetEd = default(EdgeData);
             EdgeData bestLocalEd = default(EdgeData);
+            bool isIso = isolatedBranch >= 0 && branchIndex == isolatedBranch;
 
             EdgeData[] localEdges = section.LocalOutsideEdges;
             if (startSec != null && startSec.LocalOutsideEdges != null && localEdges != null)
@@ -274,17 +472,21 @@ namespace JimeMods
                         HexCoordinates localHex = section.GetHex(localEd.TileId, localEd.Coords, false);
                         if (localHex == null || localHex.Tile == null) continue;
                         Edge localEdge = localHex.Tile.GetEdge(localEd.Coords, localEd.DirectionIndex, false);
-                        if (localEdge == null || !localEdge.IsConnectableEdge || !Edge.IsConnection(localEdge, targetEdge)) continue;
+                        if (localEdge == null || !IsWalkableVisualEdgeConnection(localEdge, targetEdge)) continue;
 
                         ResetSectionForSnap(section, tile);
                         section.SnapTo(localHex, localEd.DirectionIndex, targetHex, targetEd.DirectionIndex);
                         if (OverlapsAnySection(section, map)) continue;
 
-                        PlacementTouchMetrics metrics = EvaluatePlacementTouches(section, map, null, -1);
+                        PlacementTouchMetrics metrics = EvaluatePlacementTouches(section, map, sectionBranch, branchIndex, isolatedBranch, strictVisual: true);
                         if (!metrics.Valid) continue;
 
+                        bool waterBlocked = IsWaterwayCorridorBlocked(section, map);
+                        bool violatesIso = (isIso && metrics.TouchesOtherNonStartSection) || metrics.TouchesIsolatedBranch;
+                        int tier = (!waterBlocked && !violatesIso) ? 2 : 1;
+
                         Vector3 center = ComputeLiveTileCenter(tile);
-                        float minDist = 0f;
+                        float minDist = 6.0f;
                         if (existingRootCenters != null && existingRootCenters.Count > 0)
                         {
                             minDist = float.MaxValue;
@@ -293,20 +495,24 @@ namespace JimeMods
                                 float d = Vector3.Distance(center, existingRootCenters[r]);
                                 if (d < minDist) minDist = d;
                             }
-                            if (minDist == float.MaxValue) minDist = 0f;
+                            if (minDist == float.MaxValue) minDist = 6.0f;
                         }
 
-                        float score = MapTopologyRules.ScoreCompactRootPlacement(
+                        float score = MapTopologyRules.ScoreHybridRootPlacement(
                             metrics.TotalTouchingEdges,
-                            metrics.WalkableTouchingEdges,
+                            metrics.FeatureEdgeMatches,
                             minDist,
+                            isIso,
+                            metrics.TouchesOtherNonStartSection,
                             (float)rng.NextDouble() * 0.25f);
-                        if (score > bestScore)
+
+                        if (!hasBest || tier > bestTier || (tier == bestTier && score > bestScore))
                         {
+                            hasBest = true;
+                            bestTier = tier;
                             bestScore = score;
                             bestTargetEd = targetEd;
                             bestLocalEd = localEd;
-                            hasBest = true;
                         }
                     }
                 }
@@ -336,6 +542,142 @@ namespace JimeMods
             return false;
         }
 
+        private static EvaluatedSnap EvaluateBestSnapForSection(
+            Section section,
+            Tile tile,
+            Map map,
+            List<Section> targets,
+            Dictionary<int, int> sectionBranch,
+            int targetBranch,
+            int isolatedBranch,
+            bool allowCrossBranchLink,
+            bool isClimax,
+            Vector3 startCenter,
+            Vector2 baseMin,
+            Vector2 baseMax,
+            System.Random rng)
+        {
+            EvaluatedSnap best = default(EvaluatedSnap);
+            best.Score = float.NegativeInfinity;
+
+            EdgeData[] localEdges = section != null ? section.LocalOutsideEdges : null;
+            if (localEdges == null || localEdges.Length == 0 || targets == null || targets.Count == 0)
+            {
+                return best;
+            }
+
+            bool isIso = isolatedBranch >= 0 && targetBranch == isolatedBranch;
+
+            for (int t = 0; t < targets.Count; t++)
+            {
+                Section target = targets[t];
+                if (target == null || target.LocalOutsideEdges == null || target.LocalOutsideEdges.Length == 0) continue;
+
+                for (int te = 0; te < target.LocalOutsideEdges.Length; te++)
+                {
+                    EdgeData targetEd = target.LocalOutsideEdges[te];
+                    HexCoordinates targetHex = target.GetHex(targetEd.TileId, targetEd.Coords, false);
+                    if (targetHex == null || targetHex.Tile == null) continue;
+                    Edge targetEdge = targetHex.Tile.GetEdge(targetEd.Coords, targetEd.DirectionIndex, false);
+                    if (targetEdge == null || !targetEdge.IsConnectableEdge) continue;
+
+                    for (int le = 0; le < localEdges.Length; le++)
+                    {
+                        EdgeData localEd = localEdges[le];
+                        HexCoordinates localHex = section.GetHex(localEd.TileId, localEd.Coords, false);
+                        if (localHex == null || localHex.Tile == null) continue;
+                        Edge localEdge = localHex.Tile.GetEdge(localEd.Coords, localEd.DirectionIndex, false);
+                        if (localEdge == null || !IsWalkableVisualEdgeConnection(localEdge, targetEdge)) continue;
+
+                        ResetSectionForSnap(section, tile);
+                        section.SnapTo(localHex, localEd.DirectionIndex, targetHex, targetEd.DirectionIndex);
+                        if (OverlapsAnySection(section, map)) continue;
+
+                        PlacementTouchMetrics metrics = EvaluatePlacementTouches(section, map, sectionBranch, targetBranch, isolatedBranch, strictVisual: true);
+                        if (!metrics.Valid) continue;
+
+                        bool violatesIsolation = false;
+                        if (targetBranch >= 0)
+                        {
+                            if (isIso && metrics.TouchesForeignBranch)
+                            {
+                                violatesIsolation = true;
+                            }
+                            else if (!isIso && metrics.TouchesIsolatedBranch)
+                            {
+                                violatesIsolation = true;
+                            }
+                            else if (!allowCrossBranchLink && metrics.TouchesForeignBranch)
+                            {
+                                violatesIsolation = true;
+                            }
+                        }
+
+                        bool waterBlocked = IsWaterwayCorridorBlocked(section, map);
+                        int tier;
+                        if (!metrics.TouchesStartAny && !violatesIsolation && !waterBlocked)
+                        {
+                            tier = 3;
+                        }
+                        else if (!metrics.TouchesStartAny && !violatesIsolation)
+                        {
+                            tier = 2;
+                        }
+                        else if (!metrics.TouchesStartWalkable)
+                        {
+                            tier = 1;
+                        }
+                        else
+                        {
+                            tier = 0;
+                        }
+
+                        Vector3 center = ComputeLiveTileCenter(tile);
+                        float projectedMaxSpan;
+                        float projectedArea;
+                        ComputeProjectedSpanAndArea(baseMin, baseMax, tile, out projectedMaxSpan, out projectedArea);
+                        float distFromStart = Vector3.Distance(center, startCenter);
+                        float jitter = (float)rng.NextDouble() * 0.30f;
+
+                        bool usedCross = !isIso && allowCrossBranchLink && metrics.TouchesForeignBranch && !metrics.TouchesIsolatedBranch;
+                        float score = isClimax
+                            ? MapTopologyRules.ScoreHybridClimaxPlacement(
+                                metrics.TotalTouchingEdges,
+                                metrics.FeatureEdgeMatches + metrics.CaveWallMatches,
+                                projectedMaxSpan,
+                                distFromStart,
+                                metrics.TouchesStartAny,
+                                metrics.TouchesForeignBranch,
+                                jitter)
+                            : MapTopologyRules.ScoreHybridBranchPlacement(
+                                metrics.SameBranchTouchingEdges > 0 ? metrics.SameBranchTouchingEdges : metrics.TotalTouchingEdges,
+                                metrics.SameBranchTouchedSections,
+                                metrics.FeatureEdgeMatches,
+                                projectedMaxSpan,
+                                distFromStart,
+                                isIso,
+                                usedCross,
+                                metrics.TouchesStartAny,
+                                violatesIsolation,
+                                jitter);
+
+                        if (!best.Found || tier > best.Tier || (tier == best.Tier && score > best.Score))
+                        {
+                            best.Found = true;
+                            best.Tier = tier;
+                            best.Score = score;
+                            best.Target = target;
+                            best.TargetEdge = targetEd;
+                            best.LocalEdge = localEd;
+                            best.UsedCrossBranchLink = usedCross;
+                        }
+                    }
+                }
+            }
+
+            return best;
+        }
+
         public static bool TryAttachCompactClusterTile(
             Tile candidate,
             TileBucket bucket,
@@ -351,6 +693,45 @@ namespace JimeMods
             System.Random rng,
             Action<Section> onAttached = null)
         {
+            bool unusedCross;
+            return TryAttachCompactClusterTile(
+                candidate,
+                bucket,
+                map,
+                placedCount,
+                usedTileHashes,
+                targets,
+                sectionBranch,
+                targetBranch,
+                isClimax,
+                startCenter,
+                idealClimaxDist,
+                rng,
+                -1,
+                false,
+                out unusedCross,
+                onAttached);
+        }
+
+        public static bool TryAttachCompactClusterTile(
+            Tile candidate,
+            TileBucket bucket,
+            Map map,
+            int placedCount,
+            HashSet<int> usedTileHashes,
+            List<Section> targets,
+            Dictionary<int, int> sectionBranch,
+            int targetBranch,
+            bool isClimax,
+            Vector3 startCenter,
+            float idealClimaxDist,
+            System.Random rng,
+            int isolatedBranch,
+            bool allowCrossBranchLink,
+            out bool usedCrossBranchLink,
+            Action<Section> onAttached = null)
+        {
+            usedCrossBranchLink = false;
             if (candidate == null || candidate.Model == null || map == null || targets == null || targets.Count == 0)
             {
                 return false;
@@ -389,116 +770,33 @@ namespace JimeMods
             Vector3 centroid;
             ComputeMapHexExtent(map, out baseMin, out baseMax, out centroid);
 
-            bool hasBestClean = false;
-            float bestCleanScore = float.NegativeInfinity;
-            Section bestCleanTarget = null;
-            EdgeData bestCleanTargetEd = default(EdgeData);
-            EdgeData bestCleanLocalEd = default(EdgeData);
+            EvaluatedSnap best = EvaluateBestSnapForSection(
+                section,
+                tile,
+                map,
+                targets,
+                sectionBranch,
+                targetBranch,
+                isolatedBranch,
+                allowCrossBranchLink,
+                isClimax,
+                startCenter,
+                baseMin,
+                baseMax,
+                rng);
 
-            bool hasBestFallback = false;
-            float bestFallbackScore = float.NegativeInfinity;
-            Section bestFallbackTarget = null;
-            EdgeData bestFallbackTargetEd = default(EdgeData);
-            EdgeData bestFallbackLocalEd = default(EdgeData);
-
-            EdgeData[] localEdges = section.LocalOutsideEdges;
-            if (localEdges != null && localEdges.Length > 0)
+            if (best.Found && best.Target != null)
             {
-                for (int t = 0; t < targets.Count; t++)
-                {
-                    Section target = targets[t];
-                    if (target == null || target.LocalOutsideEdges == null || target.LocalOutsideEdges.Length == 0) continue;
-
-                    for (int te = 0; te < target.LocalOutsideEdges.Length; te++)
-                    {
-                        EdgeData targetEd = target.LocalOutsideEdges[te];
-                        HexCoordinates targetHex = target.GetHex(targetEd.TileId, targetEd.Coords, false);
-                        if (targetHex == null || targetHex.Tile == null) continue;
-                        Edge targetEdge = targetHex.Tile.GetEdge(targetEd.Coords, targetEd.DirectionIndex, false);
-                        if (targetEdge == null || !targetEdge.IsConnectableEdge) continue;
-
-                        for (int le = 0; le < localEdges.Length; le++)
-                        {
-                            EdgeData localEd = localEdges[le];
-                            HexCoordinates localHex = section.GetHex(localEd.TileId, localEd.Coords, false);
-                            if (localHex == null || localHex.Tile == null) continue;
-                            Edge localEdge = localHex.Tile.GetEdge(localEd.Coords, localEd.DirectionIndex, false);
-                            if (localEdge == null || !localEdge.IsConnectableEdge || !Edge.IsConnection(localEdge, targetEdge)) continue;
-
-                            ResetSectionForSnap(section, tile);
-                            section.SnapTo(localHex, localEd.DirectionIndex, targetHex, targetEd.DirectionIndex);
-                            if (OverlapsAnySection(section, map)) continue;
-
-                            PlacementTouchMetrics metrics = EvaluatePlacementTouches(section, map, sectionBranch, targetBranch);
-                            if (!metrics.Valid) continue;
-
-                            Vector3 center = ComputeLiveTileCenter(tile);
-                            float projectedMaxSpan;
-                            float projectedArea;
-                            ComputeProjectedSpanAndArea(baseMin, baseMax, tile, out projectedMaxSpan, out projectedArea);
-
-                            float jitter = (float)rng.NextDouble() * 0.35f;
-                            float score = isClimax
-                                ? MapTopologyRules.ScoreCompactClimaxPlacement(
-                                    metrics.TotalTouchingEdges,
-                                    metrics.WalkableTouchingEdges,
-                                    metrics.DistinctTouchedSections,
-                                    projectedMaxSpan,
-                                    Vector3.Distance(center, startCenter),
-                                    idealClimaxDist,
-                                    metrics.TouchesTargetBranch,
-                                    metrics.TouchesStartWalkable,
-                                    jitter)
-                                : MapTopologyRules.ScoreCompactClusterPlacement(
-                                    metrics.TotalTouchingEdges,
-                                    metrics.WalkableTouchingEdges,
-                                    metrics.DistinctTouchedSections,
-                                    projectedMaxSpan,
-                                    projectedArea,
-                                    Vector3.Distance(center, centroid),
-                                    metrics.TouchesTargetBranch,
-                                    metrics.TouchesStartWalkable,
-                                    jitter);
-
-                            if (!metrics.TouchesStartWalkable)
-                            {
-                                if (score > bestCleanScore)
-                                {
-                                    bestCleanScore = score;
-                                    bestCleanTarget = target;
-                                    bestCleanTargetEd = targetEd;
-                                    bestCleanLocalEd = localEd;
-                                    hasBestClean = true;
-                                }
-                            }
-                            else if (score > bestFallbackScore)
-                            {
-                                bestFallbackScore = score;
-                                bestFallbackTarget = target;
-                                bestFallbackTargetEd = targetEd;
-                                bestFallbackLocalEd = localEd;
-                                hasBestFallback = true;
-                            }
-                        }
-                    }
-                }
-            }
-
-            Section winTarget = hasBestClean ? bestCleanTarget : (hasBestFallback ? bestFallbackTarget : null);
-            EdgeData winTargetEd = hasBestClean ? bestCleanTargetEd : bestFallbackTargetEd;
-            EdgeData winLocalEd = hasBestClean ? bestCleanLocalEd : bestFallbackLocalEd;
-
-            if (winTarget != null)
-            {
-                HexCoordinates tHex = winTarget.GetHex(winTargetEd.TileId, winTargetEd.Coords, false);
-                HexCoordinates lHex = section.GetHex(winLocalEd.TileId, winLocalEd.Coords, false);
+                HexCoordinates tHex = best.Target.GetHex(best.TargetEdge.TileId, best.TargetEdge.Coords, false);
+                HexCoordinates lHex = section.GetHex(best.LocalEdge.TileId, best.LocalEdge.Coords, false);
                 ResetSectionForSnap(section, tile);
-                section.SnapTo(lHex, winLocalEd.DirectionIndex, tHex, winTargetEd.DirectionIndex);
+                section.SnapTo(lHex, best.LocalEdge.DirectionIndex, tHex, best.TargetEdge.DirectionIndex);
                 MarkSectionBoundsDirty(section);
                 DisablePlayMakerFsm(tile.ExploreNode);
                 map.Add(section);
                 usedTileHashes.Add(hashId);
                 if (otherHashId != 0) usedTileHashes.Add(otherHashId);
+                usedCrossBranchLink = best.UsedCrossBranchLink;
                 if (onAttached != null) onAttached(section);
                 return true;
             }
@@ -509,6 +807,142 @@ namespace JimeMods
             bucket.Return(hashId);
             UnityEngine.Object.Destroy(sectionGo);
             return false;
+        }
+
+        public static bool TryPickAndAttachBestBranchTile(
+            List<Tile> pool,
+            TileBucket bucket,
+            Map map,
+            int placedCount,
+            HashSet<int> usedTileHashes,
+            List<Section> targets,
+            Dictionary<int, int> sectionBranch,
+            int targetBranch,
+            int isolatedBranch,
+            bool allowCrossBranchLink,
+            Vector3 startCenter,
+            System.Random rng,
+            out int pickedPoolIndex,
+            out bool usedCrossBranchLink,
+            Action<Section> onAttached = null)
+        {
+            pickedPoolIndex = -1;
+            usedCrossBranchLink = false;
+            if (pool == null || pool.Count == 0 || map == null || targets == null || targets.Count == 0)
+            {
+                return false;
+            }
+
+            Vector2 baseMin;
+            Vector2 baseMax;
+            Vector3 centroid;
+            ComputeMapHexExtent(map, out baseMin, out baseMax, out centroid);
+
+            int bestIdx = -1;
+            EvaluatedSnap bestSnap = default(EvaluatedSnap);
+            bestSnap.Score = float.NegativeInfinity;
+
+            for (int p = 0; p < pool.Count; p++)
+            {
+                Tile cand = pool[p];
+                if (cand == null || cand.Model == null) continue;
+                int hashId = cand.Model.HashId;
+                int otherHashId = cand.Model.OtherSideHashId;
+                if (usedTileHashes.Contains(hashId) || (otherHashId != 0 && usedTileHashes.Contains(otherHashId)))
+                {
+                    continue;
+                }
+
+                Tile tile = bucket.RemoveTile(hashId);
+                if (tile == null) continue;
+                tile.Reset();
+                tile.CalculateLocalOutsideEdges();
+
+                GameObject probeGo = new GameObject("ProbeSection_" + p);
+                probeGo.transform.SetParent(map.transform, false);
+                probeGo.transform.localPosition = Vector3.zero;
+                probeGo.transform.localRotation = Quaternion.identity;
+                Section probeSec = probeGo.AddComponent<Section>();
+                probeSec.Id = placedCount;
+                probeSec.LocalRotations = 0;
+                probeSec.Tiles = new List<Tile>(1);
+                tile.transform.SetParent(probeGo.transform, false);
+                tile.transform.localPosition = Vector3.zero;
+                tile.transform.localRotation = Quaternion.identity;
+                probeSec.Add(tile);
+                probeSec.CalculateLocalOutsideEdges();
+
+                EvaluatedSnap snap = EvaluateBestSnapForSection(
+                    probeSec,
+                    tile,
+                    map,
+                    targets,
+                    sectionBranch,
+                    targetBranch,
+                    isolatedBranch,
+                    allowCrossBranchLink,
+                    isClimax: false,
+                    startCenter,
+                    baseMin,
+                    baseMax,
+                    rng);
+
+                probeSec.Remove(tile);
+                tile.Reset();
+                bucket.ResetTransform(tile);
+                bucket.Return(hashId);
+                UnityEngine.Object.Destroy(probeGo);
+
+                if (snap.Found && (!bestSnap.Found || snap.Tier > bestSnap.Tier || (snap.Tier == bestSnap.Tier && snap.Score > bestSnap.Score)))
+                {
+                    bestSnap = snap;
+                    bestIdx = p;
+                }
+            }
+
+            if (bestIdx < 0 || !bestSnap.Found || bestSnap.Target == null)
+            {
+                return false;
+            }
+
+            Tile winnerCand = pool[bestIdx];
+            int winHashId = winnerCand.Model.HashId;
+            int winOtherHashId = winnerCand.Model.OtherSideHashId;
+            Tile winTile = bucket.RemoveTile(winHashId);
+            if (winTile == null)
+            {
+                return false;
+            }
+            winTile.Reset();
+            winTile.CalculateLocalOutsideEdges();
+
+            GameObject winGo = new GameObject("Section_" + placedCount);
+            winGo.transform.SetParent(map.transform, false);
+            winGo.transform.localPosition = Vector3.zero;
+            winGo.transform.localRotation = Quaternion.identity;
+            Section winSec = winGo.AddComponent<Section>();
+            winSec.Id = placedCount;
+            winSec.LocalRotations = 0;
+            winSec.Tiles = new List<Tile>(1);
+            winTile.transform.SetParent(winGo.transform, false);
+            winTile.transform.localPosition = Vector3.zero;
+            winTile.transform.localRotation = Quaternion.identity;
+            winSec.Add(winTile);
+            winSec.CalculateLocalOutsideEdges();
+
+            HexCoordinates tHex = bestSnap.Target.GetHex(bestSnap.TargetEdge.TileId, bestSnap.TargetEdge.Coords, false);
+            HexCoordinates lHex = winSec.GetHex(bestSnap.LocalEdge.TileId, bestSnap.LocalEdge.Coords, false);
+            ResetSectionForSnap(winSec, winTile);
+            winSec.SnapTo(lHex, bestSnap.LocalEdge.DirectionIndex, tHex, bestSnap.TargetEdge.DirectionIndex);
+            MarkSectionBoundsDirty(winSec);
+            DisablePlayMakerFsm(winTile.ExploreNode);
+            map.Add(winSec);
+            usedTileHashes.Add(winHashId);
+            if (winOtherHashId != 0) usedTileHashes.Add(winOtherHashId);
+            pickedPoolIndex = bestIdx;
+            usedCrossBranchLink = bestSnap.UsedCrossBranchLink;
+            if (onAttached != null) onAttached(winSec);
+            return true;
         }
 
         public static Vector3 ComputeNonOverlappingPosition(

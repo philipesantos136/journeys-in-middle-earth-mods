@@ -5,6 +5,76 @@ namespace JimeMods
 {
     public static class MapTopologyRules
     {
+        public const int EdgeStandard = 0;
+        public const int EdgeProhibited = 100;
+        public const int EdgeWater = 200;
+        public const int EdgeShoreLeft = 300;
+        public const int EdgeShoreRight = 400;
+        public const int EdgeStream = 500;
+        public const int EdgeRoad = 550;
+        public const int EdgePassage = 600;
+        public const int EdgeBlocked = 700;
+
+        public static bool CanEdgeTraitsMatchVisually(int traitA, bool isPassageOpenA, int traitB, bool isPassageOpenB)
+        {
+            if (traitA == EdgeProhibited || traitB == EdgeProhibited ||
+                traitA == EdgeWater || traitB == EdgeWater)
+            {
+                return false;
+            }
+            if (traitA == EdgeBlocked || traitB == EdgeBlocked)
+            {
+                return traitA == EdgeBlocked && traitB == EdgeBlocked;
+            }
+            if (traitA == EdgePassage || traitB == EdgePassage)
+            {
+                return traitA == EdgePassage && traitB == EdgePassage && isPassageOpenA && isPassageOpenB;
+            }
+            if (traitA == EdgeShoreLeft)
+            {
+                return traitB == EdgeShoreRight;
+            }
+            if (traitA == EdgeShoreRight)
+            {
+                return traitB == EdgeShoreLeft;
+            }
+            return traitA == traitB;
+        }
+
+        public static bool IsWalkableVisualConnection(int traitA, bool isPassageOpenA, int traitB, bool isPassageOpenB)
+        {
+            return CanEdgeTraitsMatchVisually(traitA, isPassageOpenA, traitB, isPassageOpenB) &&
+                   traitA != EdgeBlocked &&
+                   traitB != EdgeBlocked;
+        }
+
+        public static bool IsWaterBearingEdgeTrait(int trait)
+        {
+            return trait == EdgeWater ||
+                   trait == EdgeShoreLeft ||
+                   trait == EdgeShoreRight ||
+                   trait == EdgeStream;
+        }
+
+        public static bool IsVisualFeatureEdgeTrait(int trait)
+        {
+            return trait == EdgeShoreLeft ||
+                   trait == EdgeShoreRight ||
+                   trait == EdgeStream ||
+                   trait == EdgeRoad ||
+                   trait == EdgePassage;
+        }
+
+        public static bool IsChokepointOrDividerTileId(string tileId)
+        {
+            return tileId == "403B" ||
+                   tileId == "207A" ||
+                   tileId == "201B" ||
+                   tileId == "306A" ||
+                   tileId == "303A" ||
+                   tileId == "205B";
+        }
+
         public static int CalculateBranchCount(int totalTiles)
         {
             if (totalTiles < 4)
@@ -242,13 +312,15 @@ namespace JimeMods
             if (adventureId == 9902)
             {
                 if (tileId == "403B" || tileId == "207A") return "da ponte de madeira sobre o rio";
-                if (tileId == "210A" || tileId == "101A") return "do lamaçal fundo";
+                if (tileId == "314A" || tileId == "210A" || tileId == "101A") return "do lamaçal fundo";
                 if (tileId == "307A") return "do acampamento entre pedras";
                 if (tileId == "306A") return "da colina de vigia";
                 if (tileId == "201B") return "das ruínas antigas";
                 if (tileId == "309A" || tileId == "302A") return "da mata fechada de espinheiros";
                 if (tileId == "401A" || tileId == "305A") return "das margens sombrias";
                 if (tileId == "209B") return "da cabana isolada";
+                if (tileId == "311B" || tileId == "304A") return "da clareira diante da caverna";
+                if (tileId == "212B" || tileId == "206A") return "da toca rochosa";
                 if (tileId == "318A" || tileId == "400A") return "da dolina envolta em névoa";
                 if (tileId == "211A" || tileId == "208A") return "dos troncos largos na mata";
                 if (tileId == "402A" || tileId == "200A") return "dos cumes rochosos";
@@ -335,6 +407,82 @@ namespace JimeMods
             if (touchesStartWalkable)
             {
                 score -= 100.0f;
+            }
+            return score;
+        }
+
+        public static float ScoreHybridRootPlacement(
+            int touchingEdges,
+            int featureEdgeMatches,
+            float minDistOtherRoots,
+            bool isIsolatedBranch,
+            bool touchesOtherRoot,
+            float jitter)
+        {
+            float baseScore = isIsolatedBranch
+                ? (minDistOtherRoots * 1.6f)
+                : (minDistOtherRoots * 1.1f + touchingEdges * 1.2f);
+            float score = baseScore + featureEdgeMatches * 12.0f + jitter;
+            if (touchesOtherRoot)
+            {
+                score -= 4.0f;
+            }
+            return score;
+        }
+
+        public static float ScoreHybridBranchPlacement(
+            int sameBranchTouchingEdges,
+            int sameBranchTouchedSections,
+            int featureEdgeMatches,
+            float projectedMaxSpan,
+            float distFromStart,
+            bool isIsolatedBranch,
+            bool usesAllowedCrossLink,
+            bool touchesStart,
+            bool violatesBranchIsolation,
+            float jitter)
+        {
+            float clampedDist = distFromStart < 10.0f ? distFromStart : 10.0f;
+            float score = sameBranchTouchingEdges * 3.2f
+                        + (sameBranchTouchedSections >= 2 ? 3.0f : 0f)
+                        + featureEdgeMatches * 18.0f
+                        - projectedMaxSpan * 0.40f
+                        + (isIsolatedBranch ? clampedDist * 0.40f : -distFromStart * 0.12f)
+                        + (usesAllowedCrossLink ? 1.5f : 0f)
+                        + jitter;
+            if (touchesStart)
+            {
+                score -= 60.0f;
+            }
+            if (violatesBranchIsolation)
+            {
+                score -= 80.0f;
+            }
+            return score;
+        }
+
+        public static float ScoreHybridClimaxPlacement(
+            int touchingEdges,
+            int caveOrFeatureMatches,
+            float projectedMaxSpan,
+            float distFromStart,
+            bool touchesStart,
+            bool touchesForeignBranch,
+            float jitter)
+        {
+            float clampedDist = distFromStart < 12.0f ? distFromStart : 12.0f;
+            float score = touchingEdges * 3.0f
+                        + caveOrFeatureMatches * 8.0f
+                        + clampedDist * 0.80f
+                        - projectedMaxSpan * 0.42f
+                        + jitter;
+            if (touchesStart)
+            {
+                score -= 100.0f;
+            }
+            if (touchesForeignBranch)
+            {
+                score -= 80.0f;
             }
             return score;
         }

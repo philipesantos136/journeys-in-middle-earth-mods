@@ -219,22 +219,42 @@ namespace JimeMods
             {
                 Vector3 startCenter = CustomMissionEngine.ComputeLiveTileCenter(map.Sections[0].Tiles[0]);
                 int desiredBranches = MapTopologyRules.CalculateBranchCount(targetCount);
+                int isolatedBranch = desiredBranches > 1 ? rng.Next(desiredBranches) : -1;
                 int maxRegular = targetCount - (deferredClearing != null ? 1 : 0) - (deferredCave != null ? 1 : 0);
 
-                // Fase 1: Raizes das frentes conectadas a Section_0 privilegiando encaixe compacto e lados distintos.
+                // Fase 1: Raizes das frentes conectadas a Section_0 (frente isolada prioriza ponte/ruinas/colina como portal).
                 for (int b = 0; b < desiredBranches && placedCount < maxRegular; b++)
                 {
                     int pickedPoolIdx = -1;
                     Tile rootTile = null;
                     Vector3 rootCenter = Vector3.zero;
-                    for (int p = 0; p < regularPool.Count; p++)
+                    bool preferDivider = (b == isolatedBranch);
+                    for (int pass = preferDivider ? 0 : 1; pass <= 1 && pickedPoolIdx < 0; pass++)
                     {
-                        Tile cand = regularPool[p];
-                        if (CustomMissionEngine.TryAttachCompactRootToStart(cand, bucket, map, placedCount, usedTileHashes, rootCenters, rng, out rootCenter))
+                        for (int p = 0; p < regularPool.Count; p++)
                         {
-                            pickedPoolIdx = p;
-                            rootTile = cand;
-                            break;
+                            Tile cand = regularPool[p];
+                            if (pass == 0 && (cand == null || cand.Model == null || !MapTopologyRules.IsChokepointOrDividerTileId(cand.Model.Id)))
+                            {
+                                continue;
+                            }
+                            if (CustomMissionEngine.TryAttachCompactRootToStart(
+                                    cand,
+                                    bucket,
+                                    map,
+                                    placedCount,
+                                    usedTileHashes,
+                                    rootCenters,
+                                    rng,
+                                    out rootCenter,
+                                    b,
+                                    isolatedBranch,
+                                    sectionBranch))
+                            {
+                                pickedPoolIdx = p;
+                                rootTile = cand;
+                                break;
+                            }
                         }
                     }
                     if (pickedPoolIdx < 0 || rootTile == null)
@@ -254,8 +274,9 @@ namespace JimeMods
                     climaxBranch = rng.Next(actualBranches);
                     int climaxReserved = (deferredClearing != null ? 1 : 0) + (deferredCave != null ? 1 : 0);
                     int[] branchPlan = MapTopologyRules.BuildBranchAssignmentPlan(targetCount, actualBranches, climaxReserved, climaxBranch);
+                    int crossBranchLinksUsed = 0;
 
-                    // Fase 2A: Garante 1 peca oculta sob nevoa atras de cada raiz no turno 1.
+                    // Fase 2A: Garante 1 peca oculta sob nevoa atras de cada raiz no turno 1, priorizando continuidade visual (rios/margens).
                     int phase2AEnd = Math.Min(branchPlan.Length, actualBranches * 2);
                     for (int slotIdx = actualBranches; slotIdx < phase2AEnd && placedCount < maxRegular && regularPool.Count > 0; slotIdx++)
                     {
@@ -263,87 +284,110 @@ namespace JimeMods
                         Section rootSec = map.GetSection(rootSectionIds[targetBranch]);
                         List<Section> rootTargets = new List<Section>(1);
                         if (rootSec != null) rootTargets.Add(rootSec);
-                        bool placed = false;
 
-                        for (int p = 0; p < regularPool.Count; p++)
+                        int pickedIdx;
+                        bool usedCross;
+                        if (CustomMissionEngine.TryPickAndAttachBestBranchTile(
+                                regularPool,
+                                bucket,
+                                map,
+                                placedCount,
+                                usedTileHashes,
+                                rootTargets,
+                                sectionBranch,
+                                targetBranch,
+                                isolatedBranch,
+                                crossBranchLinksUsed < 1,
+                                startCenter,
+                                rng,
+                                out pickedIdx,
+                                out usedCross))
                         {
-                            if (CustomMissionEngine.TryAttachCompactClusterTile(
-                                    regularPool[p],
+                            regularPool.RemoveAt(pickedIdx);
+                            sectionBranch[placedCount] = targetBranch;
+                            if (usedCross) crossBranchLinksUsed++;
+                            placedCount++;
+                        }
+                        else
+                        {
+                            List<Section> fallbackTargets = BuildNonStartFallbackTargets(map);
+                            if (CustomMissionEngine.TryPickAndAttachBestBranchTile(
+                                    regularPool,
                                     bucket,
                                     map,
                                     placedCount,
                                     usedTileHashes,
-                                    rootTargets,
+                                    fallbackTargets,
                                     sectionBranch,
                                     targetBranch,
-                                    isClimax: false,
+                                    isolatedBranch,
+                                    crossBranchLinksUsed < 1,
                                     startCenter,
-                                    idealClimaxDist: 8.5f,
-                                    rng))
+                                    rng,
+                                    out pickedIdx,
+                                    out usedCross))
                             {
-                                regularPool.RemoveAt(p);
-                                sectionBranch[placedCount] = targetBranch;
+                                int fallbackBranch = ResolveBranchOfClosestNeighbor(map, placedCount, sectionBranch, targetBranch);
+                                regularPool.RemoveAt(pickedIdx);
+                                sectionBranch[placedCount] = fallbackBranch;
+                                if (usedCross) crossBranchLinksUsed++;
                                 placedCount++;
-                                placed = true;
-                                break;
-                            }
-                        }
-
-                        if (!placed)
-                        {
-                            List<Section> fallbackTargets = BuildNonStartFallbackTargets(map);
-                            for (int p = 0; p < regularPool.Count; p++)
-                            {
-                                if (CustomMissionEngine.TryAttachCompactClusterTile(
-                                        regularPool[p],
-                                        bucket,
-                                        map,
-                                        placedCount,
-                                        usedTileHashes,
-                                        fallbackTargets,
-                                        sectionBranch,
-                                        targetBranch,
-                                        isClimax: false,
-                                        startCenter,
-                                        idealClimaxDist: 8.5f,
-                                        rng))
-                                {
-                                    int fallbackBranch = ResolveBranchOfClosestNeighbor(map, placedCount, sectionBranch, targetBranch);
-                                    regularPool.RemoveAt(p);
-                                    sectionBranch[placedCount] = fallbackBranch;
-                                    placedCount++;
-                                    break;
-                                }
                             }
                         }
                     }
 
-                    // Fase 2B: Agrupamento compacto de mesa conectando multiplas arestas entre frentes (sem Y gigante).
+                    // Fase 2B: Topologia hibrida (clusters regionais por frente + 1 frente semi-isolada + no maximo 1 ligacao cruzada).
                     for (int slotIdx = phase2AEnd; slotIdx < branchPlan.Length && placedCount < maxRegular && regularPool.Count > 0; slotIdx++)
                     {
                         int targetBranch = branchPlan[slotIdx];
-                        List<Section> clusterTargets = BuildNonStartFallbackTargets(map);
-                        for (int p = 0; p < regularPool.Count; p++)
+                        List<Section> branchTargets = BuildBranchFarthestTargets(map, sectionBranch, targetBranch);
+                        int pickedIdx;
+                        bool usedCross;
+                        if (CustomMissionEngine.TryPickAndAttachBestBranchTile(
+                                regularPool,
+                                bucket,
+                                map,
+                                placedCount,
+                                usedTileHashes,
+                                branchTargets,
+                                sectionBranch,
+                                targetBranch,
+                                isolatedBranch,
+                                crossBranchLinksUsed < 1,
+                                startCenter,
+                                rng,
+                                out pickedIdx,
+                                out usedCross))
                         {
-                            if (CustomMissionEngine.TryAttachCompactClusterTile(
-                                    regularPool[p],
+                            regularPool.RemoveAt(pickedIdx);
+                            sectionBranch[placedCount] = targetBranch;
+                            if (usedCross) crossBranchLinksUsed++;
+                            placedCount++;
+                        }
+                        else
+                        {
+                            List<Section> fallbackTargets = BuildNonStartFallbackTargets(map);
+                            if (CustomMissionEngine.TryPickAndAttachBestBranchTile(
+                                    regularPool,
                                     bucket,
                                     map,
                                     placedCount,
                                     usedTileHashes,
-                                    clusterTargets,
+                                    fallbackTargets,
                                     sectionBranch,
                                     targetBranch,
-                                    isClimax: false,
+                                    isolatedBranch,
+                                    crossBranchLinksUsed < 1,
                                     startCenter,
-                                    idealClimaxDist: 8.5f,
-                                    rng))
+                                    rng,
+                                    out pickedIdx,
+                                    out usedCross))
                             {
                                 int attachedBranch = ResolveBranchOfClosestNeighbor(map, placedCount, sectionBranch, targetBranch);
-                                regularPool.RemoveAt(p);
+                                regularPool.RemoveAt(pickedIdx);
                                 sectionBranch[placedCount] = attachedBranch;
+                                if (usedCross) crossBranchLinksUsed++;
                                 placedCount++;
-                                break;
                             }
                         }
                     }
@@ -361,11 +405,12 @@ namespace JimeMods
                     }
                 }
 
-                // Fase 3: Encaixa Clareira dos Trolls de forma compacta na periferia da frente sorteada.
+                // Fase 3: Encaixa Clareira dos Trolls (311B) pela floresta aberta (Std) na periferia da frente sorteada.
                 int clearingSectionIdx = -1;
                 if (deferredClearing != null)
                 {
                     bool clearingPlaced = false;
+                    bool unusedCross;
                     if (actualBranches > 0)
                     {
                         List<Section> climaxTargets = BuildBranchFarthestTargets(map, sectionBranch, climaxBranch);
@@ -381,7 +426,10 @@ namespace JimeMods
                             isClimax: true,
                             startCenter,
                             idealClimaxDist: 8.5f,
-                            rng);
+                            rng,
+                            isolatedBranch,
+                            allowCrossBranchLink: false,
+                            out unusedCross);
                     }
                     if (!clearingPlaced)
                     {
@@ -398,7 +446,10 @@ namespace JimeMods
                             isClimax: true,
                             startCenter,
                             idealClimaxDist: 8.5f,
-                            rng);
+                            rng,
+                            isolatedBranch,
+                            allowCrossBranchLink: false,
+                            out unusedCross);
                     }
                     if (!clearingPlaced)
                     {
@@ -413,26 +464,56 @@ namespace JimeMods
                     }
                 }
 
-                // Encaixa Toca dos Trolls diretamente adjacente a Clareira dos Trolls, mantendo o cluster compacto.
+                // Encaixa Toca dos Trolls (212B) diretamente na boca da caverna de 311B (Passage <-> Passage + Blocked <-> Blocked).
                 if (deferredCave != null)
                 {
-                    List<Section> nearClearing = BuildNearClearingTargetSections(map, clearingSectionIdx);
-                    bool cavePlaced = CustomMissionEngine.TryAttachCompactClusterTile(
-                        deferredCave,
-                        bucket,
-                        map,
-                        placedCount,
-                        usedTileHashes,
-                        nearClearing,
-                        sectionBranch,
-                        climaxBranch,
-                        isClimax: true,
-                        startCenter,
-                        idealClimaxDist: 9.0f,
-                        rng);
+                    bool cavePlaced = false;
+                    bool unusedCross;
+                    Section clearingSec = clearingSectionIdx >= 0 ? map.GetSection(clearingSectionIdx) : null;
+                    if (clearingSec != null)
+                    {
+                        List<Section> onlyClearing = new List<Section>(1);
+                        onlyClearing.Add(clearingSec);
+                        cavePlaced = CustomMissionEngine.TryAttachCompactClusterTile(
+                            deferredCave,
+                            bucket,
+                            map,
+                            placedCount,
+                            usedTileHashes,
+                            onlyClearing,
+                            sectionBranch,
+                            climaxBranch,
+                            isClimax: true,
+                            startCenter,
+                            idealClimaxDist: 9.0f,
+                            rng,
+                            isolatedBranch,
+                            allowCrossBranchLink: false,
+                            out unusedCross);
+                    }
                     if (!cavePlaced)
                     {
-                        cavePlaced = TryAttachCandidateTile(deferredCave, bucket, map, placedCount, usedTileHashes, rng, nearClearing);
+                        List<Section> nearClearing = BuildNearClearingTargetSections(map, clearingSectionIdx);
+                        cavePlaced = CustomMissionEngine.TryAttachCompactClusterTile(
+                            deferredCave,
+                            bucket,
+                            map,
+                            placedCount,
+                            usedTileHashes,
+                            nearClearing,
+                            sectionBranch,
+                            climaxBranch,
+                            isClimax: true,
+                            startCenter,
+                            idealClimaxDist: 9.0f,
+                            rng,
+                            isolatedBranch,
+                            allowCrossBranchLink: false,
+                            out unusedCross);
+                        if (!cavePlaced)
+                        {
+                            cavePlaced = TryAttachCandidateTile(deferredCave, bucket, map, placedCount, usedTileHashes, rng, nearClearing);
+                        }
                     }
                     if (cavePlaced)
                     {

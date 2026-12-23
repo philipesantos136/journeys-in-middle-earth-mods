@@ -52,6 +52,10 @@ Assert-True (![JimeMods.Chapter2Rules]::HasDuplicatePhysicalTileNumbers($allPref
 Assert-Equal ([JimeMods.Chapter2Rules]::FallbackCoreTileIds.Length) 16 'Total pecas fallback = 16'
 Assert-True (![JimeMods.Chapter2Rules]::HasDuplicatePhysicalTileNumbers([JimeMods.Chapter2Rules]::FallbackCoreTileIds)) 'Zero colisoes A/B em fallback JME01'
 Assert-True ([JimeMods.Chapter2Rules]::HasDuplicatePhysicalTileNumbers(@('203A', '203B'))) 'Detector pega 203A/203B'
+Assert-True ([JimeMods.Chapter2Rules]::CoreTileIds -contains '314A' -and [JimeMods.Chapter2Rules]::CoreTileIds -contains '401A') 'CoreTileIds pareia 314A e 401A (Stream <-> Stream)'
+Assert-Equal ([JimeMods.Chapter2Rules]::CoreTileIds[9]) '311B' 'Slot 9 = 311B (TrollClearing diante da caverna)'
+Assert-Equal ([JimeMods.Chapter2Rules]::CoreTileIds[10]) '212B' 'Slot 10 = 212B (TrollCave subterranea)'
+Assert-Equal ([JimeMods.Chapter2Rules]::GetRoleForTileId('210A')) ([JimeMods.Chapter2TileRole]::MudPit) 'Compatibilidade retroativa de save para 210A -> MudPit'
 
 # 3. AssignSectionRolesByTiles em 2p, 7p e fallback JME01
 $tiles2p = [JimeMods.Chapter2Rules]::CoreTileIds

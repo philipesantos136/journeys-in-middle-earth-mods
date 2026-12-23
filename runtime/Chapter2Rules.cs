@@ -391,8 +391,8 @@ namespace JimeMods
         // Catalogo curado de 16 pecas (JME01 + JME05 + JME08), sem colisao de lados A/B.
         public static readonly string[] CoreTileIds = new string[]
         {
-            "203A", "403B", "210A", "307A", "306A", "201B",
-            "309A", "401A", "209B", "212B", "311B"
+            "203A", "403B", "314A", "307A", "306A", "201B",
+            "309A", "401A", "209B", "311B", "212B"
         };
 
         public static readonly string[] ExtraTileIds = new string[]
@@ -787,15 +787,15 @@ namespace JimeMods
         {
             if (tileId == "203A") return Chapter2TileRole.Start;
             if (tileId == "403B" || tileId == "207A") return Chapter2TileRole.HoarwellBridge;
-            if (tileId == "210A" || tileId == "101A") return Chapter2TileRole.MudPit;
+            if (tileId == "314A" || tileId == "210A" || tileId == "101A") return Chapter2TileRole.MudPit;
             if (tileId == "307A") return Chapter2TileRole.RainCamp;
             if (tileId == "306A") return Chapter2TileRole.WatchHill;
             if (tileId == "201B") return Chapter2TileRole.Ruins;
             if (tileId == "309A" || tileId == "302A") return Chapter2TileRole.BrambleWoods;
             if (tileId == "401A" || tileId == "305A") return Chapter2TileRole.GloomArnor;
             if (tileId == "209B") return Chapter2TileRole.HiddenCabin;
-            if (tileId == "212B" || tileId == "304A") return Chapter2TileRole.TrollClearing;
-            if (tileId == "311B" || tileId == "206A") return Chapter2TileRole.TrollCave;
+            if (tileId == "311B" || tileId == "304A") return Chapter2TileRole.TrollClearing;
+            if (tileId == "212B" || tileId == "206A") return Chapter2TileRole.TrollCave;
             if (tileId == "318A" || tileId == "400A") return Chapter2TileRole.ExtraHollow;
             if (tileId == "211A" || tileId == "208A") return Chapter2TileRole.ExtraDeepWoods;
             if (tileId == "402A" || tileId == "200A") return Chapter2TileRole.ExtraRidge;

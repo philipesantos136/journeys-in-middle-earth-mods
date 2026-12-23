@@ -80,7 +80,7 @@ namespace JimeMods
             Localization.ReplaceKey("CH2_TILE_DESC_BRIDGE",
                 "[i]A ponte de madeira encharcada range sobre a correnteza escura do rio.[/i]");
             Localization.ReplaceKey("CH2_TILE_DESC_MUD",
-                "[i]Um lamaçal profundo engole as botas e ameaça derrubar as cargas dos pôneis.[/i]");
+                "[i]O solo afunda num lamaçal escuro junto ao córrego, engolindo as botas e ameaçando derrubar as cargas dos pôneis.[/i]");
             Localization.ReplaceKey("CH2_TILE_DESC_CAMP",
                 "[i]Sob galhos retorcidos, uma clareira abriga pedras antigas e um lugar improvisado para acampar.[/i]");
             Localization.ReplaceKey("CH2_TILE_DESC_WATCH_HILL",
@@ -94,9 +94,9 @@ namespace JimeMods
             Localization.ReplaceKey("CH2_TILE_DESC_CABIN",
                 "[i]Uma cabana isolada se esconde entre os troncos altos, com a porta entreaberta.[/i]");
             Localization.ReplaceKey("CH2_TILE_DESC_CLEARING",
-                "[i]Entre pedras irregulares, arde uma fogueira enorme junto a uma panela de ferro e sacos amarrados.[/i]");
+                "[i]Árvores tortas e arbustos secos se abrem diante da entrada escura de uma caverna, onde arde a fogueira enorme dos trolls junto a sacos amarrados.[/i]");
             Localization.ReplaceKey("CH2_TILE_DESC_CAVE",
-                "[i]A boca escura de uma caverna se abre entre arbustos secos, exalando cheiro de ouro velho e fumaça.[/i]");
+                "[i]No fundo rochoso da caverna, entre ossos e uma panela de ferro abandonada, acumulam-se o tesouro roubado e o cheiro forte de fumaça.[/i]");
             Localization.ReplaceKey("CH2_TILE_DESC_EXTRA_HOLLOW",
                 "[i]Raízes grossas se amontoam à beira de uma dolina envolta por névoa tênue.[/i]");
             Localization.ReplaceKey("CH2_TILE_DESC_EXTRA_WOODS",

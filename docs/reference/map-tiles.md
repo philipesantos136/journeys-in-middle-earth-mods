@@ -153,25 +153,26 @@ Mapa de jornada grande puro (`AdventureTypes.Normal`, `11–16` peças escalando
 | :--- | :--- | :--- | :--- | :--- |
 | Início (`Start`) | `203A` | `JME01` | `203A` | Estrada do Leste sob chuva |
 | Ponte (`HoarwellBridge`) | `403B` | `JME08` | `207A` | Travessia encharcada (`Terrain_Fog`) |
-| Lamaçal (`MudPit`) | `210A` | `JME05` | `101A` | Buraco de lama e goblins (`Terrain_Pit`) |
+| Lamaçal (`MudPit`) | `314A` | `JME05` | `101A` | Lodaçal junto ao córrego (`Stream: 2`, conecta com `401A`, `Terrain_Pit`) |
 | Acampamento (`RainCamp`) | `307A` | `JME01` | `307A` | Saída de Gandalf (`Terrain_Fire`) |
 | Mirante (`WatchHill`) | `306A` | `JME01` | `306A` | Colina para avistar a luz vermelha (`Terrain_Rocks`) |
 | Ruínas (`Ruins`) | `201B` | `JME01` | `201B` | Emboscada de bandidos/wargs (`Terrain_Log`) |
 | Matagal (`BrambleWoods`) | `309A` | `JME05` | `302A` | Aranha Gigante e pônei (`Terrain_Web`) |
 | Sombra (`GloomArnor`) | `401A` | `JME05` | `305A` | Zona sombria opcional (`Hexagon_Darkness`) |
 | Cabana (`HiddenCabin`) | `209B` | `JME01` | `209B` | Lenhador sobrevivente e suprimentos |
-| Clareira (`TrollClearing`) | `212B` | `JME05` | `304A` | Fogueira de Tom, Bert e William (`Terrain_Fire`, `Hexagon_Darkness`) |
-| Toca (`TrollCave`) | `311B` | `JME05` | `206A` | Adaga de Gondolin e ouro (`Terrain_Chest`, `Hexagon_Darkness`) |
+| Clareira (`TrollClearing`) | `311B` | `JME05` | `304A` | Clareira diante da boca da caverna (`19 Std + 4 Passage + 7 Blocked`), fogueira de Tom, Bert e William (`Terrain_Fire`, `Hexagon_Darkness`) |
+| Toca (`TrollCave`) | `212B` | `JME05` | `206A` | Interior subterrâneo da toca (`6 Passage + 16 Blocked`), encaixado diretamente em `311B` (`Terrain_Chest`, `Hexagon_Darkness`) |
 | Extra `3p` (`ExtraHollow`) | `318A` | `JME08` | `400A` | Dolina com névoa (`Terrain_Bushes`, `0 Lore`) |
 | Extra `4p` (`ExtraDeepWoods`) | `211A` | `JME05` | `208A` | Troncos grossos e orcs (`0 Lore`) |
 | Extra `5p` (`ExtraRidge`) | `402A` | `JME05` | `200A` | Cumes escorregadios e wargs (`0 Lore`) |
 | Extra `6p` (`ExtraGlade`) | `404A` | `JME08` | `308A` | Clareira de flores e emboscada (`0 Lore`) |
 | Extra `7p` (`ExtraBattlefield`) | `320A` | `JME08` | `301A` | Campo de batalha antigo e uruks (`0 Lore`) |
 
-## Topologia Multi-Frente Equilibrada (`runtime/MapTopologyRules.cs`)
+## Topologia Multi-Frente Híbrida e Continuidade Visual (`runtime/MapTopologyRules.cs` + `src/CustomMissionEngine.cs`)
 - **Quantidade de frentes:** `2` frentes para mapas de `6–8` peças (Cap. 1 em `2–4` jogadores) e `3` frentes para `9–16` peças (Cap. 1 em `5–7` jogadores e todo o Cap. 2), com fallback automático para `2` caso a geometria de arestas impeça uma 3ª raiz conectada a `Section_0`.
-- **Distribuição espacial e névoa justa:** as raízes conectam-se diretamente a `Section_0` maximizando a separação angular/euclidiana (ângulos opostos ou tripé). Cada frente recebe cota igualitária de peças ocultas sob névoa (diferença máxima de `1` peça entre ramos), eliminando becos sem saída sem névoa no turno 1.
-- **Imprevisibilidade e pistas visuais dinâmicas:** a frente do objetivo principal (Bolsão no Cap. 1; Clareira/Toca dos Trolls no Cap. 2) é sorteada por partida com base na `seed`. Após investigações intermediárias bem-sucedidas, o menor caminho BFS indica dinamicamente o próximo marco visual em sépia na rota real até o objetivo (`MapTopologyRules.FindNextLandmarkSectionOnPath` e `GetLandmarkPhraseForTileId`).
+- **Arquitetura híbrida ("nem Y, nem O"):** cada frente forma um cluster regional compacto em múltiplas arestas montável em mesa física, mas uma das frentes é designada como **rota semi-isolada** (priorizando pontes, ruínas ou colinas como portal de entrada e proibindo atalhos cruzados com as demais frentes) e as demais permitem no máximo `1` ligação cruzada, evitando fechar um anel "O" centralizado ao redor do início.
+- **Continuidade visual estrita de arestas (`CanEdgesMatchVisually` + `IsWaterwayCorridorBlocked`):** impede que `Blocked` (paredes negras de caverna) toque floresta (`Standard`) ou água (`Stream`/`Water`/`Shore`), restringe `Passage` a `Passage` (`311B <-> 212B`), prioriza pareamentos contínuos de água (`314A <-> 401A`, `207A <-> 303A`, `205B <-> 304B <-> 400A`) e protege corredores abertos nas bocas de rios/pontes (`403B`).
+- **Imprevisibilidade e pistas visuais dinâmicas:** a frente do objetivo principal (Bolsão no Cap. 1; Clareira/Toca dos Trolls no Cap. 2) é sorteada por partida com base na `seed`, mantendo ao menos 1 peça sob névoa atrás de cada raiz no turno 1. Após investigações intermediárias bem-sucedidas, o menor caminho BFS indica dinamicamente o próximo marco visual em sépia na rota real até o objetivo (`MapTopologyRules.FindNextLandmarkSectionOnPath` e `GetLandmarkPhraseForTileId`).
 
 ## Consequências
 * **Padronização de Conteúdo Customizado**: Facilita a criação de mapas customizados (ADR 013), permitindo que modders configurem novos capítulos apontando para os IDs corretos e reaproveitando os prefabs de tiles originais com a garantia de que as mecânicas de encontro (como buscas urbanas) funcionarão corretamente.

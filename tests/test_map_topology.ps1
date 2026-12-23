@@ -109,7 +109,44 @@ Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('300B', 99
 Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('207A', 9901)) 'da pequena ponte sobre o riacho' 'Ch1 bridge 207A'
 Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('999Z', 9902)) 'da trilha enevoada' 'Fallback phrase'
 
-# 6. ScoreCompactRootPlacement / ScoreCompactClusterPlacement / ScoreCompactClimaxPlacement
+# 6. Continuidade visual de arestas e pontuacao hibrida ("nem Y, nem O")
+Assert-True ([JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(0, $true, 0, $true)) 'Std <-> Std ok'
+Assert-True (-not [JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(500, $true, 700, $true)) 'Stream <-> Blocked forbidden'
+Assert-True (-not [JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(0, $true, 700, $true)) 'Std <-> Blocked forbidden'
+Assert-True (-not [JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(0, $true, 600, $true)) 'Std <-> Passage forbidden'
+Assert-True (-not [JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(200, $true, 0, $true)) 'Water <-> Std forbidden'
+Assert-True (-not [JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(100, $true, 0, $true)) 'Prohibited <-> Std forbidden'
+Assert-True ([JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(500, $true, 500, $true)) 'Stream <-> Stream ok'
+Assert-True ([JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(300, $true, 400, $true)) 'ShoreLeft <-> ShoreRight ok'
+Assert-True ([JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(600, $true, 600, $true)) 'Passage(open) <-> Passage(open) ok'
+Assert-True (-not [JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(600, $false, 600, $true)) 'Passage(closed) <-> Passage(open) forbidden'
+Assert-True ([JimeMods.MapTopologyRules]::CanEdgeTraitsMatchVisually(700, $true, 700, $true)) 'Blocked <-> Blocked ok'
+Assert-True (-not [JimeMods.MapTopologyRules]::IsWalkableVisualConnection(700, $true, 700, $true)) 'Blocked <-> Blocked not walkable'
+Assert-True ([JimeMods.MapTopologyRules]::IsWalkableVisualConnection(600, $true, 600, $true)) 'Passage(open) <-> Passage(open) walkable'
+Assert-True ([JimeMods.MapTopologyRules]::IsChokepointOrDividerTileId('403B')) '403B is divider tile'
+Assert-True ([JimeMods.MapTopologyRules]::IsChokepointOrDividerTileId('207A')) '207A is divider tile'
+Assert-True (-not [JimeMods.MapTopologyRules]::IsChokepointOrDividerTileId('203A')) '203A is not divider tile'
+Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('314A', 9902)) 'do lamaçal fundo' 'Ch2 mud 314A'
+
+$hybridRootIso = [JimeMods.MapTopologyRules]::ScoreHybridRootPlacement(1, 0, 6.0, $true, $false, 0.0)
+$hybridRootClumped = [JimeMods.MapTopologyRules]::ScoreHybridRootPlacement(2, 0, 2.0, $true, $true, 0.0)
+Assert-True ($hybridRootIso -gt $hybridRootClumped) 'Hybrid isolated root prefers separated placement'
+
+$hybridStreamMatch = [JimeMods.MapTopologyRules]::ScoreHybridBranchPlacement(2, 1, 1, 14.0, 6.0, $false, $false, $false, $false, 0.0)
+$hybridDryMatch = [JimeMods.MapTopologyRules]::ScoreHybridBranchPlacement(2, 1, 0, 14.0, 6.0, $false, $false, $false, $false, 0.0)
+$hybridIsoViolation = [JimeMods.MapTopologyRules]::ScoreHybridBranchPlacement(3, 2, 1, 12.0, 5.0, $true, $false, $false, $true, 0.0)
+$hybridStartLeak = [JimeMods.MapTopologyRules]::ScoreHybridBranchPlacement(3, 2, 1, 12.0, 3.0, $false, $false, $true, $false, 0.0)
+Assert-True ($hybridStreamMatch -gt $hybridDryMatch) 'Hybrid branch strongly rewards visual feature edge match'
+Assert-True ($hybridDryMatch -gt $hybridIsoViolation) 'Hybrid branch heavily penalizes branch isolation violation'
+Assert-True ($hybridDryMatch -gt $hybridStartLeak) 'Hybrid branch heavily penalizes touching Start'
+
+$hybridCaveFlush = [JimeMods.MapTopologyRules]::ScoreHybridClimaxPlacement(3, 3, 18.0, 10.0, $false, $false, 0.0)
+$hybridCaveSingle = [JimeMods.MapTopologyRules]::ScoreHybridClimaxPlacement(1, 1, 18.0, 10.0, $false, $false, 0.0)
+$hybridCaveForeign = [JimeMods.MapTopologyRules]::ScoreHybridClimaxPlacement(3, 3, 18.0, 10.0, $false, $true, 0.0)
+Assert-True ($hybridCaveFlush -gt $hybridCaveSingle) 'Hybrid climax prefers flush cave mouth lock'
+Assert-True ($hybridCaveSingle -gt $hybridCaveForeign) 'Hybrid climax penalizes foreign branch touch'
+
+# 6b. ScoreCompactRootPlacement / ScoreCompactClusterPlacement / ScoreCompactClimaxPlacement
 $rootSpread = [JimeMods.MapTopologyRules]::ScoreCompactRootPlacement(1, 1, 3.0, 0.0)
 $rootCluster = [JimeMods.MapTopologyRules]::ScoreCompactRootPlacement(1, 1, 1.0, 0.0)
 $rootMultiEdge = [JimeMods.MapTopologyRules]::ScoreCompactRootPlacement(3, 1, 1.5, 0.0)
@@ -143,11 +180,16 @@ Assert-True ($engineSrc -match 'MarkSectionBoundsDirty') 'CustomMissionEngine.cs
 Assert-True ($engineSrc -match 'ComputeLiveTileCenter') 'CustomMissionEngine.cs must define ComputeLiveTileCenter'
 Assert-True ($engineSrc -match 'RefreshAllMapBounds') 'CustomMissionEngine.cs must define RefreshAllMapBounds'
 
-foreach ($fnName in @('TryAttachCompactRootToStart', 'TryAttachCompactClusterTile')) {
-    $fnMatch = [regex]::Match($engineSrc, "public static bool $fnName\([\s\S]*?\)\s*\{(?<body>[\s\S]*?)\r?\n        \}")
-    Assert-True $fnMatch.Success "CustomMissionEngine.$fnName found"
-    $fnBody = $fnMatch.Groups['body'].Value
-    Assert-True ($fnBody -notmatch '\btile\.Bounds\b') "CustomMissionEngine.$fnName must NOT read tile.Bounds (freezes _boundsDirty)"
+Assert-True ($engineSrc -match 'CanEdgesMatchVisually') 'CustomMissionEngine.cs must define CanEdgesMatchVisually'
+Assert-True ($engineSrc -match 'IsWaterwayCorridorBlocked') 'CustomMissionEngine.cs must define IsWaterwayCorridorBlocked'
+
+foreach ($fnName in @('TryAttachCompactRootToStart', 'TryAttachCompactClusterTile', 'EvaluateBestSnapForSection', 'TryPickAndAttachBestBranchTile')) {
+    $fnMatches = [regex]::Matches($engineSrc, "(?:public|private) static (?:bool|EvaluatedSnap) $fnName\([\s\S]*?\)\s*\{(?<body>[\s\S]*?)\r?\n        \}")
+    Assert-True ($fnMatches.Count -gt 0) "CustomMissionEngine.$fnName found"
+    foreach ($fnMatch in $fnMatches) {
+        $fnBody = $fnMatch.Groups['body'].Value
+        Assert-True ($fnBody -notmatch '\btile\.Bounds\b') "CustomMissionEngine.$fnName must NOT read tile.Bounds (freezes _boundsDirty)"
+    }
 }
 
 $ch2ResetMatch = [regex]::Match($ch2Src, 'public static void ResetAndPersistState\(\)\s*\{(?<body>[\s\S]*?)\}')
