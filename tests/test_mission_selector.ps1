@@ -91,7 +91,16 @@ Assert-True ($modalSrc -match 'TitlescreenToGame') 'MissionSelectorModal.cs must
 
 Assert-True ($patchesSrc -match 'typeof\(Adventure\),\s*"Awake"') 'MissionLauncherPatches.cs must patch Adventure.Awake'
 Assert-True ($patchesSrc -match 'typeof\(Adventure\),\s*"BeginAdventure"') 'MissionLauncherPatches.cs must patch Adventure.BeginAdventure'
+Assert-True ($patchesSrc -match 'typeof\(Adventure\),\s*"GetFSM"') 'MissionLauncherPatches.cs must patch Adventure.GetFSM'
+Assert-True ($patchesSrc -match 'instance\.Timers\s*=\s*new\s+PlayMakerFSM\[0\]') 'MissionLauncherPatches.cs must clear donor instance.Timers'
 Assert-True ($patchesSrc -match 'PlayMakerFSM') 'MissionLauncherPatches.cs must disable PlayMakerFSM on custom prefabs'
 Assert-True ($patchesSrc -match 'CoroutineTweenCutscene') 'MissionLauncherPatches.cs must skip prologue cutscene when launching debug mission'
+
+foreach ($pFile in @('Chapter1Patches.cs', 'Chapter2Patches.cs')) {
+    $pSrc = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot "src\$pFile")
+    $evMatch = [regex]::Match($pSrc, 'public static class AdventureProcessEventPatch\s*\{(?<body>[\s\S]*?)\r?\n        \}')
+    Assert-True $evMatch.Success "$pFile AdventureProcessEventPatch found"
+    Assert-True ($evMatch.Groups['body'].Value -match 'EmptyCoroutine\(\)') "$pFile AdventureProcessEventPatch must return EmptyCoroutine() for unhandled events"
+}
 
 Write-Output 'Mission selector rules & guardrails: PASS'

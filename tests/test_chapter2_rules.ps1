@@ -171,10 +171,12 @@ foreach ($et in $extraTokens) {
     Assert-Equal $rf.LoreDelta 0 "Extra $et fail deve dar 0 Lore"
 }
 
-# 9. Guardrail Circle_Explore (1) bloqueado
+# 9. Guardrail Circle_Explore (1) bloqueado e icones coerentes
 Assert-True (![JimeMods.Chapter2Rules]::IsValidSpawnedCircleToken(1)) 'Circle_Explore (1) bloqueado'
 Assert-True ([JimeMods.Chapter2Rules]::IsValidSpawnedCircleToken(2)) 'Circle_Search (2) valido'
 Assert-True ([JimeMods.Chapter2Rules]::IsValidSpawnedCircleToken(3)) 'Circle_Threat (3) valido'
+Assert-True (![JimeMods.Chapter2Rules]::IsPersonTokenId([JimeMods.Chapter2Rules]::TokenBramblePony)) 'TokenBramblePony nao deve ser pessoa'
+Assert-True ([JimeMods.Chapter2Rules]::IsPersonTokenId([JimeMods.Chapter2Rules]::TokenCapturedPonies)) 'TokenCapturedPonies representa anoes capturados (pessoa)'
 
 # 10. Evento Pego no Saco dos Trolls (area isolada)
 Assert-Equal ([JimeMods.Chapter2Rules]::GetAbductedHeroCount(2)) 1 'Abducted count 2p = 1'

@@ -80,8 +80,14 @@ namespace JimeMods
             // Introducao e posicionamento inicial dos herois (padrao A1_M1_S1_INTRO_2)
             Localization.ReplaceKey("CH1_INTRO_NARRATIVE",
                 "[i]O sol se põe sobre as colinas verdes do Condado. A pedido de Gandalf, vocês procuram uma casa discreta de porta redonda e verde onde uma reunião incomum está prestes a começar.\n\nSigam as pistas entre estradas, jardins e a praça da vila até Bolsão — e evitem os olhares curiosos da vizinhança.[/i]");
+            Localization.ReplaceKey("CH1_OPENING_ARRIVAL_TEST",
+                "[i]Ao dobrar a primeira curva de Hobbiton, {0} avista um grupo de hobbits curiosos fechando as janelas e cochichando sobre viajantes encapuzados.[/i]\n\n{0} testa " + GlyphWit + " ou " + GlyphSpirit + "; 1.");
+            Localization.ReplaceKey("CH1_OPENING_ARRIVAL_PASS",
+                "[i]Com um aceno simpático e passos leves, {0} dissipa qualquer desconfiança antes que o boato se espalhe pela vila.[/i]\n\nCada herói ganha 1 inspiração.");
+            Localization.ReplaceKey("CH1_OPENING_ARRIVAL_FAIL",
+                "[i]Cortinas se abrem atrás de vocês e olhares desconfiados acompanham a comitiva rua acima.[/i]\n\nAumente a ameaça em 1.");
             Localization.ReplaceKey("CH1_PLACE_HEROES_START",
-                "[i]O caminho tortuoso de terra serpenteia entre árvores tranquilas na entrada do Condado.[/i]\n\nColoque os heróis conforme indicado. Cada herói [b]examina 2[/b].");
+                "[i]O caminho tortuoso de terra serpenteia entre árvores tranquilas na entrada do Condado.[/i]\n\nColoque os heróis conforme indicado. Cada herói [b]examina 2[/b].\n\n[b]Objetivo atualizado:[/b] Explore o Condado e encontre a Porta Verde de Bolsão.");
 
             // Descricoes ambientais ligadas diretamente a arte fisica de cada peca curada
             Localization.ReplaceKey("CH1_TILE_DESC_203A",

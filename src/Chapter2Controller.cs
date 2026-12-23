@@ -26,6 +26,8 @@ namespace JimeMods
         private static bool AwaitingChallengeCallback;
 
         private static readonly FieldInfo MapBuilderMapField = typeof(MapBuilder).GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo TileBoundsDirtyField = typeof(Tile).GetField("_boundsDirty", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo SectionBoundsDirtyField = typeof(Section).GetField("_boundsDirty", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo MessagePopupButtonControllerField = typeof(MessagePopup).GetField("_buttonController", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo ButtonControllerSumField = typeof(MessageButtonController).GetField("_sum", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -217,7 +219,7 @@ namespace JimeMods
 
             if (map.SectionCount > 0 && map.Sections[0].TileCount > 0)
             {
-                Vector3 startCenter = map.Sections[0].Tiles[0].Bounds.center;
+                Vector3 startCenter = ComputeLiveTileCenter(map.Sections[0].Tiles[0]);
                 int desiredBranches = MapTopologyRules.CalculateBranchCount(targetCount);
                 int maxRegular = targetCount - (deferredClearing != null ? 1 : 0) - (deferredCave != null ? 1 : 0);
 
@@ -373,6 +375,7 @@ namespace JimeMods
                 CreatePlannedTokensForTile(map, tile, slot, revealNow: false);
             }
 
+            RefreshAllMapBounds(map);
             map.LoadTextures();
             map.CreateExtrusions();
             for (int i = 0; i < map.SectionCount; i++)
@@ -498,6 +501,7 @@ namespace JimeMods
             CurrentPlan.AddRange(Chapter2Rules.AssignSectionRolesByTiles(sectionTileIds, bfsDistances));
             SyncSpecialSectionIdsFromPlan();
 
+            RefreshAllMapBounds(map);
             map.LoadTextures();
             map.CreateExtrusions();
             DeactivateTileBucket(bucket);
@@ -570,6 +574,7 @@ namespace JimeMods
 
             // Heranca direta do Capitulo 1 (UnlockedChainEncounterIds)
             yield return CoroutineApplyChapter1Carryover();
+            yield return CoroutineChapter2OpeningTest();
 
             if (startTile != null)
             {
@@ -609,8 +614,74 @@ namespace JimeMods
             {
                 State.Ch1CarryoverPenalty = true;
                 ApplyThreatDelta(2);
-                yield return CoroutineShowDialogue("CH2_CARRYOVER_PENALTY");
-                yield return CoroutineSelectHeroForMessage("CH2_CARRYOVER_CHOOSE_HERO", null, rawText: false);
+                bool passed = false;
+                yield return CoroutineAskPassFailRaw("CH2_DYNAMIC_CARRYOVER_PENALTY", Localization.Get("CH2_CARRYOVER_PENALTY", true, 0uL), delegate(bool r) { passed = r; });
+                if (passed)
+                {
+                    yield return CoroutineShowDialogue("CH2_CARRYOVER_PENALTY_PASS");
+                }
+                else
+                {
+                    yield return CoroutineShowDialogue("CH2_CARRYOVER_PENALTY_FAIL");
+                    yield return CoroutineSelectHeroForMessage("CH2_CARRYOVER_CHOOSE_HERO", null, rawText: false);
+                }
+            }
+            if (chains.Contains(Chapter2Rules.ChainCh1WagonTitle))
+            {
+                ApplyThreatDelta(-1);
+                yield return CoroutineShowDialogue("CH2_CARRYOVER_WAGON_BONUS");
+            }
+        }
+
+        private static IEnumerator CoroutineChapter2OpeningTest()
+        {
+            int pCount = GetPlayerCount();
+            int heroIdx = new System.Random(DateTime.Now.GetHashCode() ^ 9902).Next(pCount);
+            string heroName = GetLocalizedHeroName(heroIdx);
+            string testMsg = string.Format(Localization.Get("CH2_OPENING_STORM_TEST", true, 0uL), heroName);
+            bool passed = false;
+            yield return CoroutineAskPassFailRaw("CH2_DYNAMIC_OPENING_STORM", testMsg, delegate(bool r) { passed = r; });
+            if (passed)
+            {
+                string passMsg = string.Format(Localization.Get("CH2_OPENING_STORM_PASS", true, 0uL), heroName);
+                yield return CoroutineShowRawDialogue("CH2_DYNAMIC_OPENING_STORM_RESULT", passMsg);
+            }
+            else
+            {
+                ApplyThreatDelta(2);
+                string failMsg = string.Format(Localization.Get("CH2_OPENING_STORM_FAIL", true, 0uL), heroName);
+                yield return CoroutineShowRawDialogue("CH2_DYNAMIC_OPENING_STORM_RESULT", failMsg);
+            }
+        }
+
+        private static IEnumerator CoroutineAskPassFailRaw(string dynKey, string rawText, Action<bool> onResult)
+        {
+            bool passed = false;
+            bool done = false;
+            MessagePopup dialog = SingletonBehaviour<UI_Game>.Instance.MessageDialog;
+            while (dialog.IsShowingMessage)
+            {
+                yield return null;
+            }
+            Localization.ReplaceKey(dynKey, rawText);
+            dialog.ShowConfirmCancelMessage(
+                new LocalizationPacket(dynKey),
+                new LocalizationPacket("UI_PASS"),
+                new LocalizationPacket("UI_FAIL"),
+                default(PopupOptions),
+                delegate(bool result)
+                {
+                    passed = result;
+                    done = true;
+                    dialog.Close(false, null);
+                });
+            while (!done || dialog.IsShowingMessage)
+            {
+                yield return null;
+            }
+            if (onResult != null)
+            {
+                onResult(passed);
             }
         }
 
@@ -1140,8 +1211,8 @@ namespace JimeMods
             DestroyChapterNodeById(Chapter2Rules.TokenTrollCampfire);
             DestroyChapterNodeById(Chapter2Rules.TokenDarknessClearing);
             yield return CoroutineShowDialogue(res.MessageKey);
-            SpawnTrollKeyNode(revealNow: true);
-            yield return CoroutineShowPlaceTokenMessage(Chapter2Rules.TokenTrollKey);
+            SpawnTrollKeyNode(revealNow: false);
+            yield return CoroutineRevealSingleToken(Chapter2Rules.TokenTrollKey);
             UpdateHudObjectiveAndRules();
         }
 
@@ -1197,8 +1268,8 @@ namespace JimeMods
 
             if (res.SpawnKey)
             {
-                SpawnTrollKeyNode(revealNow: true);
-                yield return CoroutineShowPlaceTokenMessage(Chapter2Rules.TokenTrollKey);
+                SpawnTrollKeyNode(revealNow: false);
+                yield return CoroutineRevealSingleToken(Chapter2Rules.TokenTrollKey);
             }
 
             if (res.Spawns != null && res.Spawns.Length > 0)
@@ -1524,21 +1595,24 @@ namespace JimeMods
             State.MarkSectionRevealed(caveSec.Id);
             State.MarkSectionExplored(caveSec.Id);
             caveSec.gameObject.SetActive(true);
+            MarkTileBoundsDirty(caveTile);
+            UpdateExteriorGlobalBounds(gameMap);
             caveTile.SetSepiaTone(false, false);
             if (caveTile.SharedMaterial != null)
             {
                 caveTile.SharedMaterial.SetFloat("_Alpha", 1f);
                 caveTile.SharedMaterial.renderQueue = 2002;
             }
+            HideNativeExploreNode(caveTile);
+
+            SingletonBehaviour<GameController>.Instance.CurrentCamera.SetSpringEnable(false);
+            SingletonBehaviour<GameController>.Instance.CurrentCamera.MoveCameraTo(caveTile.Bounds.center, 0.55f, 0.45f);
+            yield return new WaitForSeconds(0.55f);
+
             if (SingletonBehaviour<MapTileManager>.IsInitialized)
             {
                 SingletonBehaviour<MapTileManager>.Instance.PerformCloudReveal(caveTile);
             }
-            HideNativeExploreNode(caveTile);
-            UpdateExteriorGlobalBounds(gameMap);
-
-            SingletonBehaviour<GameController>.Instance.CurrentCamera.MoveCameraTo(caveTile.Bounds.center, 1f, 0.45f);
-            yield return new WaitForSeconds(0.45f);
 
             if (SingletonBehaviour<AudioController>.Instance != null)
             {
@@ -1585,8 +1659,8 @@ namespace JimeMods
             yield return CoroutineRevealTokensForSection(caveSec.Id);
 
             // Cria e revela o encontro para se libertar dos sacos.
-            SpawnAbductedSackNode(revealNow: true);
-            yield return CoroutineShowPlaceTokenMessage(Chapter2Rules.TokenAbductedSack);
+            SpawnAbductedSackNode(revealNow: false);
+            yield return CoroutineRevealSingleToken(Chapter2Rules.TokenAbductedSack);
 
             // Revela vizinhos ocultos da Toca em sepia (expondo a Clareira 212B logo adiante).
             int[] adjIds = Chapter2Rules.ComputeAdjacentHiddenSections(GetAdjacentSectionIds(caveTile), State.RevealedSectionMask);
@@ -1650,12 +1724,20 @@ namespace JimeMods
                 GameNodeTypes.Threat,
                 Vector3.zero,
                 claimSpaceNode: true);
-            if (sackNode != null && revealNow)
+            if (sackNode != null)
             {
-                RevealedTokenIds.Add(Chapter2Rules.TokenAbductedSack);
-                sackNode.gameObject.SetActive(true);
-                sackNode.Reveal(false, 0f);
-                ClampFallingNodeZ(sackNode);
+                if (revealNow)
+                {
+                    RevealedTokenIds.Add(Chapter2Rules.TokenAbductedSack);
+                    sackNode.gameObject.SetActive(true);
+                    sackNode.Reveal(false, 0f);
+                    EnsureFallingNodeSettled(sackNode);
+                }
+                else
+                {
+                    sackNode.Hide(false);
+                    sackNode.gameObject.SetActive(false);
+                }
             }
         }
 
@@ -1678,12 +1760,20 @@ namespace JimeMods
             Tile tile = gameMap.Sections[secId].Tiles[0];
             int idx = GetFreeSpaceIndex(tile, 1);
             GameNode keyNode = CreateJourneyTokenNode(gameMap, tile, idx, "Ch2Token_Key", Token3DManager.TokenTypes.Circle_Search, Chapter2Rules.TokenTrollKey, GameNodeTypes.Encounter, Vector3.zero, claimSpaceNode: true);
-            if (keyNode != null && revealNow)
+            if (keyNode != null)
             {
-                RevealedTokenIds.Add(Chapter2Rules.TokenTrollKey);
-                keyNode.gameObject.SetActive(true);
-                keyNode.Reveal(false, 0f);
-                ClampFallingNodeZ(keyNode);
+                if (revealNow)
+                {
+                    RevealedTokenIds.Add(Chapter2Rules.TokenTrollKey);
+                    keyNode.gameObject.SetActive(true);
+                    keyNode.Reveal(false, 0f);
+                    EnsureFallingNodeSettled(keyNode);
+                }
+                else
+                {
+                    keyNode.Hide(false);
+                    keyNode.gameObject.SetActive(false);
+                }
             }
         }
 
@@ -1755,7 +1845,7 @@ namespace JimeMods
                 RevealedTokenIds.Add(tokenId);
                 node.gameObject.SetActive(true);
                 node.Reveal(false, 0f);
-                ClampFallingNodeZ(node);
+                EnsureFallingNodeSettled(node);
             }
             else
             {
@@ -1790,7 +1880,7 @@ namespace JimeMods
                 RevealedTokenIds.Add(tokenId);
                 node.gameObject.SetActive(true);
                 node.Reveal(false, 0f);
-                ClampFallingNodeZ(node);
+                EnsureFallingNodeSettled(node);
                 if (nType == GameNodeTypes.Terrain)
                 {
                     ApplyTerrainVisualMode(node);
@@ -1862,11 +1952,11 @@ namespace JimeMods
             }
             if (slot.TerrainTokenId > 0)
             {
-                RevealNonEncounterNode(slot.TerrainTokenId, isTerrain: true);
+                yield return CoroutineRevealTerrainNode(slot.TerrainTokenId);
             }
             if (slot.DarknessTokenId > 0 && !ShouldDarknessBeCleared(slot.DarknessTokenId))
             {
-                RevealNonEncounterNode(slot.DarknessTokenId, isTerrain: false);
+                yield return CoroutineRevealDarknessNode(slot.DarknessTokenId);
             }
             if (slot.PrimaryTokenId > 0)
             {
@@ -1878,18 +1968,72 @@ namespace JimeMods
             }
         }
 
-        private static void RevealNonEncounterNode(int tokenId, bool isTerrain)
+        private static IEnumerator CoroutineRevealTerrainNode(int tokenId)
         {
+            if (tokenId <= 0 || RevealedTokenIds.Contains(tokenId))
+            {
+                yield break;
+            }
             GameNode node = FindNodeById(tokenId);
-            if (node == null) return;
+            if (node == null)
+            {
+                yield break;
+            }
+            SingletonBehaviour<GameController>.Instance.CurrentCamera.SetSpringEnable(false);
+            SingletonBehaviour<GameController>.Instance.CurrentCamera.MoveCameraTo(node.transform.position, 0.5f, 0.55f);
+            yield return new WaitForSeconds(0.5f);
+
+            GameViewHighlight hl = SpawnHighlight(node.transform.position, node.transform.rotation);
             RevealedTokenIds.Add(tokenId);
             node.gameObject.SetActive(true);
-            node.Reveal(false, 0f);
-            ClampFallingNodeZ(node);
-            if (isTerrain)
+            bool canAnimate = node.gameObject.activeInHierarchy;
+            node.Reveal(canAnimate, 0f);
+            if (canAnimate)
             {
-                ApplyTerrainVisualMode(node);
+                yield return new WaitForSeconds(0.65f);
             }
+            EnsureFallingNodeSettled(node);
+
+            string entry = "\t1 " + Localization.Get(GetTerrainNameKey(tokenId), true, 0uL);
+            string terrainMsg = string.Format(Localization.Get("UI_TERRAIN_NODES_REVEAL_FORMATTED", true, 0uL), entry);
+            yield return CoroutineShowRawDialogue("CH2_DYNAMIC_PLACE_TERRAIN", terrainMsg);
+
+            ApplyTerrainVisualMode(node);
+            if (!FFGPlayerPrefs.GetBool("PREF_BB_CLASSIC") && SingletonBehaviour<AudioController>.Instance != null)
+            {
+                SingletonBehaviour<AudioController>.Instance.PlayBoardElementPoof();
+            }
+            ReturnHighlight(hl);
+        }
+
+        private static IEnumerator CoroutineRevealDarknessNode(int tokenId)
+        {
+            if (tokenId <= 0 || RevealedTokenIds.Contains(tokenId))
+            {
+                yield break;
+            }
+            GameNode node = FindNodeById(tokenId);
+            if (node == null)
+            {
+                yield break;
+            }
+            SingletonBehaviour<GameController>.Instance.CurrentCamera.SetSpringEnable(false);
+            SingletonBehaviour<GameController>.Instance.CurrentCamera.MoveCameraTo(node.transform.position, 0.5f, 0.55f);
+            yield return new WaitForSeconds(0.5f);
+
+            GameViewHighlight hl = SpawnHighlight(node.transform.position, node.transform.rotation);
+            RevealedTokenIds.Add(tokenId);
+            node.gameObject.SetActive(true);
+            bool canAnimate = node.gameObject.activeInHierarchy;
+            node.Reveal(canAnimate, 0f);
+            if (canAnimate)
+            {
+                yield return new WaitForSeconds(0.65f);
+            }
+            EnsureFallingNodeSettled(node);
+
+            yield return CoroutineShowDialogue("CH2_PLACE_DARKNESS");
+            ReturnHighlight(hl);
         }
 
         private static IEnumerator CoroutineRevealSingleToken(int tokenId)
@@ -1903,15 +2047,23 @@ namespace JimeMods
             {
                 yield break;
             }
-            SingletonBehaviour<GameController>.Instance.CurrentCamera.MoveCameraTo(node.transform.position, 0.9f, 0.45f);
-            yield return new WaitForSeconds(0.4f);
+            SingletonBehaviour<GameController>.Instance.CurrentCamera.SetSpringEnable(false);
+            SingletonBehaviour<GameController>.Instance.CurrentCamera.MoveCameraTo(node.transform.position, 0.5f, 0.55f);
+            yield return new WaitForSeconds(0.5f);
+
+            GameViewHighlight hl = SpawnHighlight(node.transform.position, node.transform.rotation);
             RevealedTokenIds.Add(tokenId);
             node.gameObject.SetActive(true);
-            node.Reveal(false, 0f);
-            ClampFallingNodeZ(node);
-            yield return new WaitForSeconds(0.35f);
+            bool canAnimate = node.gameObject.activeInHierarchy;
+            node.Reveal(canAnimate, 0f);
+            if (canAnimate)
+            {
+                yield return new WaitForSeconds(0.65f);
+            }
+            EnsureFallingNodeSettled(node);
 
             yield return CoroutineShowPlaceTokenMessage(tokenId);
+            ReturnHighlight(hl);
         }
 
         private static IEnumerator CoroutineShowPlaceTokenMessage(int tokenId)
@@ -1963,8 +2115,9 @@ namespace JimeMods
                     if (count > 0)
                     {
                         avgPos /= count;
-                        SingletonBehaviour<GameController>.Instance.CurrentCamera.MoveCameraTo(avgPos, 0.9f, 0.45f);
-                        yield return new WaitForSeconds(0.4f);
+                        SingletonBehaviour<GameController>.Instance.CurrentCamera.SetSpringEnable(false);
+                        SingletonBehaviour<GameController>.Instance.CurrentCamera.MoveCameraTo(avgPos, 0.55f, 0.45f);
+                        yield return new WaitForSeconds(0.55f);
                     }
                     yield return CoroutineShowDialogue(revealedList.Count > 1 ? "UI_PLACE_EXPLORE_TOKENS" : "UI_PLACE_EXPLORE_TOKEN");
                 }
@@ -1976,19 +2129,24 @@ namespace JimeMods
             if (tile == null) yield break;
             if (tile.Section != null) tile.Section.gameObject.SetActive(true);
 
+            MarkTileBoundsDirty(tile);
+            UpdateExteriorGlobalBounds(SingletonBehaviour<GameController>.Instance.GameMap);
+
             UITileCallout tileCallout = SingletonBehaviour<UI_Game>.Instance.TileCallout;
             tile.SetSepiaTone(false, false);
             if (tile.SharedMaterial != null)
             {
                 tile.SharedMaterial.SetFloat("_Alpha", 1f);
             }
+
+            SingletonBehaviour<GameController>.Instance.CurrentCamera.SetSpringEnable(false);
+            SingletonBehaviour<GameController>.Instance.CurrentCamera.MoveCameraTo(tile.Bounds.center, 0.55f, 0.45f);
+            yield return new WaitForSeconds(0.55f);
+
             if (SingletonBehaviour<MapTileManager>.IsInitialized)
             {
                 SingletonBehaviour<MapTileManager>.Instance.PerformCloudReveal(tile);
             }
-
-            SingletonBehaviour<GameController>.Instance.CurrentCamera.MoveCameraTo(tile.Bounds.center, 1f, 0.4f);
-            yield return new WaitForSeconds(0.4f);
 
             SingletonBehaviour<AudioController>.Instance.PlayRevealTile();
             tile.SetVisibility(true, true);
@@ -2292,9 +2450,22 @@ namespace JimeMods
             }
         }
 
-        private static void ClampFallingNodeZ(GameNode node)
+        private static void EnsureFallingNodeSettled(GameNode node)
         {
-            if (node != null && node.Token3D != null && node.Token3D.transform.localPosition.z < -1f)
+            if (node == null || node.Token3D == null)
+            {
+                return;
+            }
+            Component anim = node.Token3D.GetComponent("Animation");
+            if (anim != null)
+            {
+                PropertyInfo isPlayingProp = anim.GetType().GetProperty("isPlaying", BindingFlags.Instance | BindingFlags.Public);
+                if (isPlayingProp != null && (bool)isPlayingProp.GetValue(anim, null))
+                {
+                    return;
+                }
+            }
+            if (node.Token3D.transform.localPosition.z < -1f)
             {
                 node.Token3D.transform.localPosition = Vector3.zero;
             }
@@ -2437,6 +2608,7 @@ namespace JimeMods
                 return false;
             }
 
+            MarkSectionBoundsDirty(section);
             DisablePlayMakerFsm(tile.ExploreNode);
             map.Add(section);
             usedTileHashes.Add(hashId);
@@ -2527,7 +2699,7 @@ namespace JimeMods
                         section.SnapTo(localHex, localEd.DirectionIndex, targetHex, targetEd.DirectionIndex);
                         if (OverlapsAnySection(section, map) || !AllTouchingEdgesCanMatch(section, map)) continue;
 
-                        Vector3 center = tile.Bounds.center;
+                        Vector3 center = ComputeLiveTileCenter(tile);
                         float score;
                         if (existingRootCenters == null || existingRootCenters.Count == 0)
                         {
@@ -2560,7 +2732,8 @@ namespace JimeMods
                 HexCoordinates lHex = section.GetHex(bestLocalEd.TileId, bestLocalEd.Coords, false);
                 ResetSectionForSnap(section, tile);
                 section.SnapTo(lHex, bestLocalEd.DirectionIndex, tHex, bestTargetEd.DirectionIndex);
-                placedCenter = tile.Bounds.center;
+                MarkSectionBoundsDirty(section);
+                placedCenter = ComputeLiveTileCenter(tile);
                 DisablePlayMakerFsm(tile.ExploreNode);
                 map.Add(section);
                 usedTileHashes.Add(hashId);
@@ -2636,7 +2809,7 @@ namespace JimeMods
                             section.SnapTo(localHex, localEd.DirectionIndex, targetHex, targetEd.DirectionIndex);
                             if (OverlapsAnySection(section, map) || !AllTouchingEdgesCanMatch(section, map)) continue;
 
-                            Vector3 center = tile.Bounds.center;
+                            Vector3 center = ComputeLiveTileCenter(tile);
                             Vector3 delta = center - startCenter;
                             float distFromStart = delta.magnitude;
                             Vector3 dirFromStart = distFromStart > 0.001f ? delta / distFromStart : branchAxis;
@@ -2675,6 +2848,7 @@ namespace JimeMods
                 HexCoordinates lHex = section.GetHex(bestLocalEd.TileId, bestLocalEd.Coords, false);
                 ResetSectionForSnap(section, tile);
                 section.SnapTo(lHex, bestLocalEd.DirectionIndex, tHex, bestTargetEd.DirectionIndex);
+                MarkSectionBoundsDirty(section);
                 DisablePlayMakerFsm(tile.ExploreNode);
                 map.Add(section);
                 usedTileHashes.Add(hashId);
@@ -2920,6 +3094,84 @@ namespace JimeMods
             return false;
         }
 
+        private static void MarkTileBoundsDirty(Tile tile)
+        {
+            if (tile != null && TileBoundsDirtyField != null)
+            {
+                TileBoundsDirtyField.SetValue(tile, true);
+            }
+        }
+
+        private static void MarkSectionBoundsDirty(Section section)
+        {
+            if (section == null)
+            {
+                return;
+            }
+            if (SectionBoundsDirtyField != null)
+            {
+                SectionBoundsDirtyField.SetValue(section, true);
+            }
+            if (section.Tiles != null)
+            {
+                for (int i = 0; i < section.Tiles.Count; i++)
+                {
+                    MarkTileBoundsDirty(section.Tiles[i]);
+                }
+            }
+        }
+
+        private static Vector3 ComputeLiveTileCenter(Tile tile)
+        {
+            if (tile == null)
+            {
+                return Vector3.zero;
+            }
+            if (tile.Hexes != null && tile.Hexes.Length > 0)
+            {
+                Vector3 sum = Vector3.zero;
+                int count = 0;
+                for (int i = 0; i < tile.Hexes.Length; i++)
+                {
+                    if (tile.Hexes[i] != null)
+                    {
+                        sum += tile.Hexes[i].transform.position;
+                        count++;
+                    }
+                }
+                if (count > 0)
+                {
+                    return sum / count;
+                }
+            }
+            return tile.transform.position;
+        }
+
+        private static void RefreshAllMapBounds(Map map)
+        {
+            if (map == null || map.Sections == null)
+            {
+                return;
+            }
+            for (int i = 0; i < map.SectionCount; i++)
+            {
+                Section sec = map.Sections[i];
+                if (sec == null) continue;
+                MarkSectionBoundsDirty(sec);
+                if (sec.Tiles != null)
+                {
+                    for (int t = 0; t < sec.TileCount; t++)
+                    {
+                        Tile tile = sec.Tiles[t];
+                        if (tile != null)
+                        {
+                            Bounds _ = tile.Bounds;
+                        }
+                    }
+                }
+            }
+        }
+
         private static void ResetSectionForSnap(Section section, Tile tile)
         {
             section.LocalRotations = 0;
@@ -2937,6 +3189,7 @@ namespace JimeMods
                     }
                 }
             }
+            MarkSectionBoundsDirty(section);
         }
 
         private static bool AllTouchingEdgesCanMatch(Section candidate, Map map)
@@ -3173,10 +3426,22 @@ namespace JimeMods
             if (Chapter2Rules.IsThreatTokenId(tokenId)) return Token3DManager.TokenTypes.Circle_Threat;
             if (tokenId == Chapter2Rules.TokenCampGandalf || tokenId == Chapter2Rules.TokenWatchHillLookout || tokenId == Chapter2Rules.TokenCabinSurvivor)
                 return Token3DManager.TokenTypes.Circle_Human;
-            if (tokenId == Chapter2Rules.TokenCampDwarves) return Token3DManager.TokenTypes.Circle_Dwarf;
-            if (tokenId == Chapter2Rules.TokenBramblePony || tokenId == Chapter2Rules.TokenCapturedPonies)
-                return Token3DManager.TokenTypes.Circle_Hobbit;
+            if (tokenId == Chapter2Rules.TokenCampDwarves || tokenId == Chapter2Rules.TokenCapturedPonies)
+                return Token3DManager.TokenTypes.Circle_Dwarf;
             return Token3DManager.TokenTypes.Circle_Search;
+        }
+
+        private static string GetTerrainNameKey(int tokenId)
+        {
+            if (tokenId == Chapter2Rules.TokenTerrainCampFire || tokenId == Chapter2Rules.TokenTerrainTrollFire)
+                return "TERRAIN_NODE_FIRE";
+            if (tokenId == Chapter2Rules.TokenTerrainBushes) return "TERRAIN_NODE_BUSHES";
+            if (tokenId == Chapter2Rules.TokenTerrainFog) return "TERRAIN_NODE_FOG";
+            if (tokenId == Chapter2Rules.TokenTerrainPit) return "TERRAIN_NODE_PITS";
+            if (tokenId == Chapter2Rules.TokenTerrainWeb) return "TERRAIN_NODE_WEB";
+            if (tokenId == Chapter2Rules.TokenTerrainRocks) return "TERRAIN_NODE_ROCKS";
+            if (tokenId == Chapter2Rules.TokenTerrainLog) return "TERRAIN_NODE_LOG";
+            return "TERRAIN_NODE_CHEST";
         }
 
         private static Token3DManager.TokenTypes GetTerrainType(int tokenId)

@@ -44,15 +44,29 @@ namespace JimeMods
 
             // Introducao, heranca do Cap 1 e posicionamento inicial
             Localization.ReplaceKey("CH2_INTRO_NARRATIVE",
-                "[i]A chuva não dá trégua enquanto a Companhia segue para leste pelas Terras Solitárias. O cheiro de terra molhada mistura-se ao murmúrio dos pôneis inquietos. Ao cair da noite, passos pesados e um brilho avermelhado espreitam além das árvores.[/i]");
+                "[i]Dias de chuva gelada transformaram a Estrada do Leste em um mar de lama. As colinas verdes do Condado ficaram para trás e agora somente matagais escuros, pontes gastas e ruínas silenciosas cercam a Companhia.\n\nAo cair da noite, os pôneis relincham agitados sob o vento cortante — e, em algum ponto distante entre as copas, um clarão avermelhado pulsa por trás da névoa.[/i]");
             Localization.ReplaceKey("CH2_PLACE_HEROES_START",
-                "Coloque os heróis conforme indicado. Cada herói [b]examina 2[/b].");
+                "[i]A tempestade castiga a estrada enquanto a Companhia se reagrupa na entrada da floresta. Trilhas distintas mergulham na névoa — e em algum lugar à frente arde a luz vermelha.[/i]\n\nColoque os heróis conforme indicado. Cada herói [b]examina 2[/b].\n\n[b]Objetivo atualizado:[/b] Explore a floresta chuvosa e encontre a origem da luz vermelha.");
             Localization.ReplaceKey("CH2_CARRYOVER_BONUS",
-                "[i]Com o contrato assinado em ordem e a bagagem preparada em Bolsão, o grupo encara o temporal com confiança.[/i]\n\nCada herói ganha 1 inspiração.");
+                "[i]Com o contrato assinado em Bolsão e as mochilas organizadas antes do amanhecer, a Companhia encara o temporal com moral elevado e provisões secas.[/i]\n\nCada herói ganha 1 inspiração.");
             Localization.ReplaceKey("CH2_CARRYOVER_PENALTY",
-                "[i]A partida apressada deixou os ânimos tensos e os mantimentos encharcados sob a chuva fria.[/i]\n\nAumente a ameaça em 2. Escolha um herói para sofrer 1 " + GlyphFear + " virado para baixo.");
+                "[i]A partida apressada de Bolsão deixou capas encharcadas, mantimentos mal amarrados e os ânimos à flor da pele sob a chuva fria.[/i]\n\nAumente a ameaça em 2. Um herói testa " + GlyphSpirit + " ou " + GlyphMight + "; 2.");
+            Localization.ReplaceKey("CH2_CARRYOVER_PENALTY_PASS",
+                "[i]Com voz firme, você reorganiza a marcha sob a chuva antes que o desânimo domine o grupo.[/i]\n\nCada herói ganha 1 inspiração.");
+            Localization.ReplaceKey("CH2_CARRYOVER_PENALTY_FAIL",
+                "[i]O cansaço da fuga enfim cobra seu preço no meio do lamaçal.[/i]\n\nEscolha um herói para sofrer 1 " + GlyphFear + " e 1 " + GlyphDamage + " virados para baixo.");
             Localization.ReplaceKey("CH2_CARRYOVER_CHOOSE_HERO",
-                "Selecione o herói que sofre 1 " + GlyphFear + " virado para baixo.");
+                "Selecione o herói que sofre 1 " + GlyphFear + " e 1 " + GlyphDamage + " virados para baixo.");
+            Localization.ReplaceKey("CH2_CARRYOVER_WAGON_BONUS",
+                "[i]O baú resgatado da carroça de Gandalf rende ervas aromáticas e capas enceradas que protegem a Companhia da tempestade.[/i]\n\nReduza a ameaça em 1. Cada herói [b]examina 1[/b] adicional na preparação.");
+            Localization.ReplaceKey("CH2_OPENING_STORM_TEST",
+                "[i]Um relâmpago rasga as nuvens baixas sobre a Estrada do Leste! Assustados pelo trovão, os pôneis da carga disparam na lama enquanto os fardos ameaçam cair ribanceira abaixo. {0} salta à frente para segurar as rédeas.[/i]\n\n{0} testa " + GlyphAgility + " ou " + GlyphSpirit + "; 2.");
+            Localization.ReplaceKey("CH2_OPENING_STORM_PASS",
+                "[i]{0} domina os animais a tempo e aproveita o clarão do relâmpago para enxergar fumaça erguendo-se além das árvores.[/i]\n\n{0} ganha 2 inspirações. Os demais heróis ganham 1 inspiração.");
+            Localization.ReplaceKey("CH2_OPENING_STORM_FAIL",
+                "[i]Os cascos levantam lama fria e o alvoroço ecoa pela floresta adormecida antes que os pôneis se acalmem.[/i]\n\n{0} sofre 1 " + GlyphFear + " virado para baixo. Aumente a ameaça em 2.");
+            Localization.ReplaceKey("CH2_PLACE_DARKNESS",
+                "[i]Uma sombra fria se espalha sobre este trecho da mata.[/i]\n\nColoque uma ficha de escuridão conforme indicado.");
             Localization.ReplaceKey("CH2_ACT2_BANNER",
                 "[i]As pistas convergem numa fumaça densa e cheiro de assado entre as árvores. Chegou a hora de seguir até a clareira dos trolls.[/i]");
             Localization.ReplaceKey("CH2_HINT_LANDMARK_FMT",
@@ -126,7 +140,7 @@ namespace JimeMods
             Localization.ReplaceKey("CH2_MUD_PLACE", "Um som esganiçado ecoa do lamaçal fundo.");
             Localization.ReplaceKey("CH2_CAMP_GANDALF_PLACE", "Gandalf observa as nuvens ao lado da fogueira apagada.");
             Localization.ReplaceKey("CH2_CAMP_DWARVES_PLACE", "Os anões discutem alto sob a chuva fria.");
-            Localization.ReplaceKey("CH2_WATCH_HILL_PLACE", "Um batedor aponta para um clarão vermelho longe dali.");
+            Localization.ReplaceKey("CH2_WATCH_HILL_PLACE", "Um batedor solitário aponta para um clarão vermelho longe dali.");
             Localization.ReplaceKey("CH2_RUINS_PLACE", "Vultos se movem por trás dos muros em ruínas.");
             Localization.ReplaceKey("CH2_SPIDER_PLACE", "Fios pegajosos cobrem os espinheiros à frente.");
             Localization.ReplaceKey("CH2_BRAMBLE_PONY_PLACE", "Um pônei assustado relincha preso aos galhos.");
@@ -134,7 +148,7 @@ namespace JimeMods
             Localization.ReplaceKey("CH2_CABIN_SURVIVOR_PLACE", "Um rosto pálido espia pela fresta da cabana.");
             Localization.ReplaceKey("CH2_CABIN_SUPPLIES_PLACE", "Caixas reviradas revelam suprimentos esquecidos.");
             Localization.ReplaceKey("CH2_TROLL_CAMPFIRE_PLACE", "Três figuras imensas brigam junto à fogueira dos trolls.");
-            Localization.ReplaceKey("CH2_CAPTURED_PONIES_PLACE", "Sacos amarrados se remexem perto das sombras da clareira.");
+            Localization.ReplaceKey("CH2_CAPTURED_PONIES_PLACE", "Anões capturados e pôneis se remexem em sacos amarrados perto das sombras da clareira.");
             Localization.ReplaceKey("CH2_TROLL_KEY_PLACE", "Uma chave pesada de ferro caiu perto dos trolls.");
             Localization.ReplaceKey("CH2_CAVE_BLADES_PLACE", "Lâminas antigas brilham no fundo da toca.");
             Localization.ReplaceKey("CH2_CAVE_GOLD_PLACE", "Potes pesados estão empilhados no canto da caverna.");
@@ -229,7 +243,7 @@ namespace JimeMods
             Localization.ReplaceKey("CH2_BRAMBLE_PONY_TEST",
                 "[i]Você fala baixo para acalmá-lo e desatar os nós.[/i]\n\nTeste " + GlyphSpirit + "; 1.");
             Localization.ReplaceKey("CH2_BRAMBLE_PONY_PASS",
-                "[i]O animal volta à fila trazendo intactos os mantimentos.[/i]\n\nGanhe 1 inspiração. Reduza a ameaça em 1. Descarte esta ficha de pessoa.");
+                "[i]O animal volta à fila trazendo intactos os mantimentos.[/i]\n\nGanhe 1 inspiração. Reduza a ameaça em 1. Descarte esta ficha de busca.");
             Localization.ReplaceKey("CH2_BRAMBLE_PONY_FAIL",
                 "[i]O relincho ecoa pela floresta fechada.[/i]\n\nAumente a ameaça em 1.");
 

@@ -129,6 +129,18 @@ foreach ($pair in @(@{ Name = 'Chapter1Controller.cs'; Src = $ch1Src }, @{ Name 
     Assert-True ($pair.Src -match 'MapTopologyRules\.BuildBranchAssignmentPlan') "$($pair.Name) must call MapTopologyRules.BuildBranchAssignmentPlan"
     Assert-True ($pair.Src -match 'MapTopologyRules\.FindNextLandmarkSectionOnPath') "$($pair.Name) must call MapTopologyRules.FindNextLandmarkSectionOnPath"
     Assert-True ($pair.Src -match 'MapTopologyRules\.GetLandmarkPhraseForTileId') "$($pair.Name) must call MapTopologyRules.GetLandmarkPhraseForTileId"
+
+    Assert-True ($pair.Src -match 'TileBoundsDirtyField') "$($pair.Name) must define TileBoundsDirtyField"
+    Assert-True ($pair.Src -match 'MarkSectionBoundsDirty') "$($pair.Name) must define/use MarkSectionBoundsDirty"
+    Assert-True ($pair.Src -match 'ComputeLiveTileCenter') "$($pair.Name) must define/use ComputeLiveTileCenter"
+    Assert-True ($pair.Src -match 'RefreshAllMapBounds') "$($pair.Name) must define/use RefreshAllMapBounds"
+
+    foreach ($fnName in @('TryAttachSpreadToStart', 'TryAttachScoredToTargets')) {
+        $fnMatch = [regex]::Match($pair.Src, "private static bool $fnName\([^)]*\)\s*\{(?<body>[\s\S]*?)\r?\n        \}")
+        Assert-True $fnMatch.Success "$($pair.Name).$fnName found"
+        $fnBody = $fnMatch.Groups['body'].Value
+        Assert-True ($fnBody -notmatch '\btile\.Bounds\b') "$($pair.Name).$fnName must NOT read tile.Bounds (freezes _boundsDirty)"
+    }
 }
 
 Write-Output 'Map topology rules & guardrails: PASS'

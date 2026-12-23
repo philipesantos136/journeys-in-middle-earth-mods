@@ -98,6 +98,12 @@ namespace JimeMods
                     }
                 }
             }
+
+            instance.Timers = new PlayMakerFSM[0];
+            if (instance.ActiveThreatEvents != null)
+            {
+                instance.ActiveThreatEvents.Clear();
+            }
         }
 
         private static IEnumerator EmptyCoroutine()
@@ -181,6 +187,22 @@ namespace JimeMods
             public static void Postfix()
             {
                 PendingAdventureId = -1;
+            }
+        }
+
+        [HarmonyPatch(typeof(Adventure), "GetFSM")]
+        public static class AdventureGetFsmPatch
+        {
+            public static bool Prefix(Adventure __instance, ref PlayMakerFSM __result)
+            {
+                if (__instance != null && __instance.Model != null &&
+                    ModPreferences.IsEnabled(Feature.CustomCampaign) &&
+                    MissionSelectorRules.IsCustomManagedAdventureId(__instance.Model.Id))
+                {
+                    __result = null;
+                    return false;
+                }
+                return true;
             }
         }
     }

@@ -627,7 +627,6 @@ namespace JimeMods
             return tokenId == TokenCampGandalf ||
                    tokenId == TokenCampDwarves ||
                    tokenId == TokenWatchHillLookout ||
-                   tokenId == TokenBramblePony ||
                    tokenId == TokenCabinSurvivor ||
                    tokenId == TokenCapturedPonies;
         }

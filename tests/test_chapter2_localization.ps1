@@ -122,6 +122,7 @@ $requiredNativeKeys = @(
     'UI_SECTION_REVEAL_PLACE_TILE_FORMATTED',
     'UI_PLACE_EXPLORE_TOKEN',
     'UI_PLACE_EXPLORE_TOKENS',
+    'UI_TERRAIN_NODES_REVEAL_FORMATTED',
     'UI_EXPLORE_TILE_WITH_INTRO_FORMATTED',
     'UI_DISCARD_EXPLORE_TOKEN',
     'UI_DISCARD_EXPLORE_TOKEN_WITH_INSPIRATION',
@@ -139,6 +140,9 @@ foreach ($nk in $requiredNativeKeys) {
 
 if ($ctrlCode -match 'ShowNumberedChoiceMessage\s*\(') {
     Add-Failure 'Chapter2Controller.cs nao pode usar ShowNumberedChoiceMessage (trunca em 5 botoes para 6-7 jogadores)'
+}
+if ($ctrlCode -match 'Circle_Hobbit') {
+    Add-Failure 'Chapter2Controller.cs nao deve usar Circle_Hobbit para tokens do Cap. 2 (ponei/anoes)'
 }
 
 # 5. Integridade de chaves CH2_* usadas em Rules e Controller (exceto CH2_DYNAMIC_*)

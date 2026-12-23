@@ -113,6 +113,11 @@ namespace JimeMods
         [HarmonyPatch(typeof(Adventure), "CoroutineProcessEvent")]
         public static class AdventureProcessEventPatch
         {
+            private static IEnumerator EmptyCoroutine()
+            {
+                yield break;
+            }
+
             public static bool Prefix(Adventure __instance, string eventName, ref IEnumerator __result)
             {
                 if (__instance == null || __instance.Model == null || __instance.Model.Id != Chapter2Rules.AdventureId || !ModPreferences.IsEnabled(Feature.CustomCampaign))
@@ -135,7 +140,8 @@ namespace JimeMods
                     __result = Chapter2Controller.CoroutineHandleFailureRedirect();
                     return false;
                 }
-                return true;
+                __result = EmptyCoroutine();
+                return false;
             }
         }
 
