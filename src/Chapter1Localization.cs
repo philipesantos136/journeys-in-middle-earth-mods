@@ -532,13 +532,13 @@ namespace JimeMods
             Localization.ReplaceKey("CH1_WAGON_NO_TITLE_FALLBACK",
                 "[i]O título correspondente não está disponível na coleção ativa.[/i]\n\nAumente o conhecimento em 1.");
 
-            // Terrenos do Interior (no padrao oficial TERRAIN_NODE_*)
-            Localization.ReplaceKey("CH1_TERRAIN_TABLE",
-                "[b]Mesa[/b]\n\n[i]Uma mesa farta ocupa o centro do salão de Bolsão.[/i]\n\nVocê pode interagir com a mesa e testar " + GlyphSpirit + "; 1. Se passar, ganhe 1 inspiração e fique encorajado.");
-            Localization.ReplaceKey("CH1_TERRAIN_BARREL",
-                "[b]Barris[/b]\n\n[i]Barris de cerveja estão empilhados junto à parede da adega.[/i]\n\nVocê pode interagir com os barris e testar " + GlyphWisdom + "; 2.");
-            Localization.ReplaceKey("CH1_TERRAIN_FIRE",
-                "[b]Lareira[/b]\n\n[i]As chamas aquecem o salão e iluminam o mapa antigo sobre a mesa.[/i]");
+            // Terrenos oficiais do Interior (usando TERRAIN_NODE_INFO_* nativos ao clicar)
+            Localization.ReplaceKey("CH1_INTERIOR_TOKENS_PLACED",
+                "[i]Os anões já tomam conta do salão e da cozinha enquanto Bilbo tenta salvar a baixela.[/i]\n\nColoque as fichas de pessoa, busca e ameaça conforme indicado.");
+            Localization.ReplaceKey("CH1_THORIN_PLACE",
+                "Thorin Escudo de Carvalho aguarda no centro do salão com o mapa de Erebor.");
+            Localization.ReplaceKey("CH1_WAGON_PLACE",
+                "A carroça de Gandalf aguarda estacionada à beira da estrada do Condado.");
 
             // Ato 3 — Thorin, Cancao e Contrato
             Localization.ReplaceKey("CH1_THORIN_ARRIVAL",

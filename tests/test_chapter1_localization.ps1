@@ -4,16 +4,18 @@ $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..')
 $locPath = Join-Path $repoRoot 'src\Chapter1Localization.cs'
 $ctrlPath = Join-Path $repoRoot 'src\Chapter1Controller.cs'
 $patchesPath = Join-Path $repoRoot 'src\Chapter1Patches.cs'
+$enginePath = Join-Path $repoRoot 'src\CustomMissionEngine.cs'
 $pluginPath = Join-Path $repoRoot 'src\Plugin.cs'
 $rulesPath = Join-Path $repoRoot 'runtime\Chapter1Rules.cs'
 
-foreach ($p in @($locPath, $ctrlPath, $patchesPath, $pluginPath, $rulesPath)) {
+foreach ($p in @($locPath, $ctrlPath, $patchesPath, $enginePath, $pluginPath, $rulesPath)) {
     if (!(Test-Path $p)) { throw "Arquivo ausente: $p" }
 }
 
 $locRaw = Get-Content -Raw -Encoding UTF8 $locPath
 $ctrlRaw = Get-Content -Raw -Encoding UTF8 $ctrlPath
 $patchesRaw = Get-Content -Raw -Encoding UTF8 $patchesPath
+$engineRaw = Get-Content -Raw -Encoding UTF8 $enginePath
 $pluginRaw = Get-Content -Raw -Encoding UTF8 $pluginPath
 $rulesRaw = Get-Content -Raw -Encoding UTF8 $rulesPath
 
@@ -26,8 +28,10 @@ function Strip-Comments([string]$text) {
 $locCode = Strip-Comments $locRaw
 $ctrlCode = Strip-Comments $ctrlRaw
 $patchesCode = Strip-Comments $patchesRaw
+$engineCode = Strip-Comments $engineRaw
 $pluginCode = Strip-Comments $pluginRaw
 $rulesCode = Strip-Comments $rulesRaw
+$combinedCtrlCode = $ctrlCode + "`n" + $engineCode
 
 $failures = New-Object System.Collections.Generic.List[string]
 
@@ -117,7 +121,7 @@ foreach ($entry in $requiredGlyphs.GetEnumerator()) {
     }
 }
 
-# 4. Chaves nativas oficiais obrigatorias em Chapter1Controller.cs
+# 4. Chaves nativas oficiais obrigatorias em Chapter1Controller.cs + CustomMissionEngine.cs
 $requiredNativeKeys = @(
     'UI_CONFIRM_EXPLORE',
     'UI_CONFIRM',
@@ -126,8 +130,7 @@ $requiredNativeKeys = @(
     'UI_FAIL',
     'UI_SEARCH',
     'UI_SECTION_REVEAL_PLACE_TILE_FORMATTED',
-    'UI_PLACE_EXPLORE_TOKEN',
-    'UI_PLACE_EXPLORE_TOKENS',
+    'UI_TERRAIN_NODES_REVEAL_FORMATTED',
     'UI_EXPLORE_TILE_WITH_INTRO_FORMATTED',
     'UI_DISCARD_EXPLORE_TOKEN',
     'UI_DISCARD_EXPLORE_TOKEN_WITH_INSPIRATION',
@@ -138,8 +141,14 @@ $requiredNativeKeys = @(
 )
 
 foreach ($nk in $requiredNativeKeys) {
-    if ($ctrlCode -notmatch ('"' + [regex]::Escape($nk) + '"')) {
-        Add-Failure "Chapter1Controller.cs deve referenciar a chave nativa oficial '$nk'"
+    if ($combinedCtrlCode -notmatch ('"' + [regex]::Escape($nk) + '"')) {
+        Add-Failure "Chapter1Controller.cs/CustomMissionEngine.cs deve referenciar a chave nativa oficial '$nk'"
+    }
+}
+
+foreach ($banned in @('UI_PLACE_EXPLORE_TOKEN', 'UI_PLACE_EXPLORE_TOKENS')) {
+    if ($combinedCtrlCode -match ('"' + [regex]::Escape($banned) + '"')) {
+        Add-Failure "Popup redundante '$banned' nao deve mais ser usado em Chapter1Controller.cs/CustomMissionEngine.cs"
     }
 }
 

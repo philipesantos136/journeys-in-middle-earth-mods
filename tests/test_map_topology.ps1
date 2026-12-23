@@ -109,9 +109,46 @@ Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('300B', 99
 Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('207A', 9901)) 'da pequena ponte sobre o riacho' 'Ch1 bridge 207A'
 Assert-Equal ([JimeMods.MapTopologyRules]::GetLandmarkPhraseForTileId('999Z', 9902)) 'da trilha enevoada' 'Fallback phrase'
 
-# 6. Guardrails estaticos nos controladores Cap. 1 e Cap. 2
+# 6. ScoreCompactRootPlacement / ScoreCompactClusterPlacement / ScoreCompactClimaxPlacement
+$rootSpread = [JimeMods.MapTopologyRules]::ScoreCompactRootPlacement(1, 1, 3.0, 0.0)
+$rootCluster = [JimeMods.MapTopologyRules]::ScoreCompactRootPlacement(1, 1, 1.0, 0.0)
+$rootMultiEdge = [JimeMods.MapTopologyRules]::ScoreCompactRootPlacement(3, 1, 1.5, 0.0)
+Assert-True ($rootMultiEdge -gt $rootCluster) 'Compact root rewards multi-edge contact'
+Assert-True ($rootSpread -gt $rootCluster) 'Compact root breaks ties by separating roots around Start'
+
+$clusterMultiEdge = [JimeMods.MapTopologyRules]::ScoreCompactClusterPlacement(3, 1, 2, 10.0, 60.0, 4.0, $false, $false, 0.0)
+$clusterDangling = [JimeMods.MapTopologyRules]::ScoreCompactClusterPlacement(1, 1, 1, 10.0, 60.0, 4.0, $false, $false, 0.0)
+Assert-True ($clusterMultiEdge -gt $clusterDangling) 'Compact cluster prefers multi-edge bridge over dangling edge'
+
+$clusterCompactSpan = [JimeMods.MapTopologyRules]::ScoreCompactClusterPlacement(2, 1, 1, 8.0, 50.0, 3.0, $false, $false, 0.0)
+$clusterElongatedY = [JimeMods.MapTopologyRules]::ScoreCompactClusterPlacement(2, 1, 1, 16.0, 140.0, 6.0, $false, $false, 0.0)
+Assert-True ($clusterCompactSpan -gt $clusterElongatedY) 'Compact cluster prefers smaller span/area over elongated Y'
+
+$clusterStartLeak = [JimeMods.MapTopologyRules]::ScoreCompactClusterPlacement(3, 2, 2, 8.0, 50.0, 3.0, $true, $true, 0.0)
+Assert-True ($clusterDangling -gt $clusterStartLeak) 'Compact cluster heavily penalizes touchesStartWalkable'
+
+$climaxClean = [JimeMods.MapTopologyRules]::ScoreCompactClimaxPlacement(2, 1, 2, 10.0, 8.0, 8.5, $true, $false, 0.0)
+$climaxStartLeak = [JimeMods.MapTopologyRules]::ScoreCompactClimaxPlacement(3, 2, 2, 9.0, 8.0, 8.5, $true, $true, 0.0)
+$climaxDangling = [JimeMods.MapTopologyRules]::ScoreCompactClimaxPlacement(1, 1, 1, 14.0, 8.0, 8.5, $false, $false, 0.0)
+Assert-True ($climaxClean -gt $climaxStartLeak) 'Compact climax heavily penalizes touchesStartWalkable'
+Assert-True ($climaxClean -gt $climaxDangling) 'Compact climax prefers interlocking branch placement'
+
+# 7. Guardrails estaticos em CustomMissionEngine e nos controladores Cap. 1 e Cap. 2
+$engineSrc = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'src\CustomMissionEngine.cs')
 $ch1Src = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'src\Chapter1Controller.cs')
 $ch2Src = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'src\Chapter2Controller.cs')
+
+Assert-True ($engineSrc -match 'TileBoundsDirtyField') 'CustomMissionEngine.cs must define TileBoundsDirtyField'
+Assert-True ($engineSrc -match 'MarkSectionBoundsDirty') 'CustomMissionEngine.cs must define MarkSectionBoundsDirty'
+Assert-True ($engineSrc -match 'ComputeLiveTileCenter') 'CustomMissionEngine.cs must define ComputeLiveTileCenter'
+Assert-True ($engineSrc -match 'RefreshAllMapBounds') 'CustomMissionEngine.cs must define RefreshAllMapBounds'
+
+foreach ($fnName in @('TryAttachCompactRootToStart', 'TryAttachCompactClusterTile')) {
+    $fnMatch = [regex]::Match($engineSrc, "public static bool $fnName\([\s\S]*?\)\s*\{(?<body>[\s\S]*?)\r?\n        \}")
+    Assert-True $fnMatch.Success "CustomMissionEngine.$fnName found"
+    $fnBody = $fnMatch.Groups['body'].Value
+    Assert-True ($fnBody -notmatch '\btile\.Bounds\b') "CustomMissionEngine.$fnName must NOT read tile.Bounds (freezes _boundsDirty)"
+}
 
 $ch2ResetMatch = [regex]::Match($ch2Src, 'public static void ResetAndPersistState\(\)\s*\{(?<body>[\s\S]*?)\}')
 Assert-True $ch2ResetMatch.Success 'Chapter2Controller.ResetAndPersistState found'
@@ -130,17 +167,10 @@ foreach ($pair in @(@{ Name = 'Chapter1Controller.cs'; Src = $ch1Src }, @{ Name 
     Assert-True ($pair.Src -match 'MapTopologyRules\.FindNextLandmarkSectionOnPath') "$($pair.Name) must call MapTopologyRules.FindNextLandmarkSectionOnPath"
     Assert-True ($pair.Src -match 'MapTopologyRules\.GetLandmarkPhraseForTileId') "$($pair.Name) must call MapTopologyRules.GetLandmarkPhraseForTileId"
 
-    Assert-True ($pair.Src -match 'TileBoundsDirtyField') "$($pair.Name) must define TileBoundsDirtyField"
-    Assert-True ($pair.Src -match 'MarkSectionBoundsDirty') "$($pair.Name) must define/use MarkSectionBoundsDirty"
-    Assert-True ($pair.Src -match 'ComputeLiveTileCenter') "$($pair.Name) must define/use ComputeLiveTileCenter"
-    Assert-True ($pair.Src -match 'RefreshAllMapBounds') "$($pair.Name) must define/use RefreshAllMapBounds"
-
-    foreach ($fnName in @('TryAttachSpreadToStart', 'TryAttachScoredToTargets')) {
-        $fnMatch = [regex]::Match($pair.Src, "private static bool $fnName\([^)]*\)\s*\{(?<body>[\s\S]*?)\r?\n        \}")
-        Assert-True $fnMatch.Success "$($pair.Name).$fnName found"
-        $fnBody = $fnMatch.Groups['body'].Value
-        Assert-True ($fnBody -notmatch '\btile\.Bounds\b') "$($pair.Name).$fnName must NOT read tile.Bounds (freezes _boundsDirty)"
-    }
+    Assert-True ($pair.Src -match 'CustomMissionEngine\.TryAttachCompactRootToStart') "$($pair.Name) must call CustomMissionEngine.TryAttachCompactRootToStart"
+    Assert-True ($pair.Src -match 'CustomMissionEngine\.TryAttachCompactClusterTile') "$($pair.Name) must call CustomMissionEngine.TryAttachCompactClusterTile"
+    Assert-True ($pair.Src -match 'CustomMissionEngine\.ComputeLiveTileCenter') "$($pair.Name) must call CustomMissionEngine.ComputeLiveTileCenter"
+    Assert-True ($pair.Src -match 'CustomMissionEngine\.RefreshAllMapBounds') "$($pair.Name) must call CustomMissionEngine.RefreshAllMapBounds"
 }
 
 Write-Output 'Map topology rules & guardrails: PASS'

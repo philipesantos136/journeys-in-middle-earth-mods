@@ -92,6 +92,7 @@ Assert-True ($modalSrc -match 'TitlescreenToGame') 'MissionSelectorModal.cs must
 Assert-True ($patchesSrc -match 'typeof\(Adventure\),\s*"Awake"') 'MissionLauncherPatches.cs must patch Adventure.Awake'
 Assert-True ($patchesSrc -match 'typeof\(Adventure\),\s*"BeginAdventure"') 'MissionLauncherPatches.cs must patch Adventure.BeginAdventure'
 Assert-True ($patchesSrc -match 'typeof\(Adventure\),\s*"GetFSM"') 'MissionLauncherPatches.cs must patch Adventure.GetFSM'
+Assert-True ($patchesSrc -match 'typeof\(GameController\),\s*"CoroutinePerformThreatEvent"') 'MissionLauncherPatches.cs must patch GameController.CoroutinePerformThreatEvent'
 Assert-True ($patchesSrc -match 'instance\.Timers\s*=\s*new\s+PlayMakerFSM\[0\]') 'MissionLauncherPatches.cs must clear donor instance.Timers'
 Assert-True ($patchesSrc -match 'PlayMakerFSM') 'MissionLauncherPatches.cs must disable PlayMakerFSM on custom prefabs'
 Assert-True ($patchesSrc -match 'CoroutineTweenCutscene') 'MissionLauncherPatches.cs must skip prologue cutscene when launching debug mission'

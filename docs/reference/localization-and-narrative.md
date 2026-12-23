@@ -58,8 +58,8 @@ Observação: **Inspiração** não possui glifo na tabela oficial; os textos of
 | `UI_PASS` / `UI_FAIL` | `Passar` / `Falhar` | Resolução de testes |
 | `UI_SEARCH` / `UI_INTERACT` | `\uF475 Buscar` / `\uF475 Interagir` | Ação de inspeção de tokens |
 | `UI_SECTION_REVEAL_PLACE_TILE_FORMATTED` | `Coloque a peça {0} conforme indicado.` | Posicionamento de peça recém-revelada |
-| `UI_PLACE_EXPLORE_TOKEN` | `Coloque uma ficha de exploração.` | 1 peça revelada em sépia |
-| `UI_PLACE_EXPLORE_TOKENS` | `Coloque fichas de exploração.` | 2 ou mais peças reveladas em sépia |
+| `UI_PLACE_EXPLORE_TOKEN` | `Coloque uma ficha de exploração.` | Omitida intencionalmente nas missões customizadas (a ficha já surge animada sobre a peça em sépia) |
+| `UI_PLACE_EXPLORE_TOKENS` | `Coloque fichas de exploração.` | Omitida intencionalmente nas missões customizadas (a ficha já surge animada sobre a peça em sépia) |
 | `UI_EXPLORE_TILE_WITH_INTRO_FORMATTED` | `{0}\n\n{1}` | Texto ambiental + instrução de descarte ao explorar |
 | `UI_DISCARD_EXPLORE_TOKEN` | `Descarte a ficha de exploração.` | Dificuldade Hard ou sem inspiração |
 | `UI_DISCARD_EXPLORE_TOKEN_WITH_INSPIRATION` | `Descarte a ficha de exploração. Ganhe 1 inspiração.` | Dificuldades Normal / Aventura |
@@ -72,7 +72,7 @@ Observação: **Inspiração** não possui glifo na tabela oficial; os textos of
 Terrenos oficiais (`TERRAIN_NODE_INFO_TABLES`, `TERRAIN_NODE_TABLE_TEST`, `TERRAIN_NODE_INFO_BARRELS`, `TERRAIN_NODE_BARRELS_TEST`, `TERRAIN_NODE_INFO_FIRE`, etc.) também estão disponíveis diretamente em `localization/main/pt`.
 
 ## Fio Narrativo Oficial de Exploração e Encontros
-1. **Setup:** introdução curta em `[i]...[/i]` → posicionamento da peça inicial (`UI_SECTION_REVEAL_PLACE_TILE_FORMATTED`, já explorada e sem `ExploreNode`) → revelação das peças adjacentes em sépia com `ExploreNode` nativo + `UI_PLACE_EXPLORE_TOKEN` / `UI_PLACE_EXPLORE_TOKENS` → destaque do espaço inicial dos heróis (`PoolLocationHighlights`, padrão `A1_M1_S1_INTRO_2`: `"Coloque os heróis conforme indicado. Cada herói [b]examina 2[/b]."`).
+1. **Setup:** introdução curta em `[i]...[/i]` → posicionamento da peça inicial (`UI_SECTION_REVEAL_PLACE_TILE_FORMATTED`, já explorada e sem `ExploreNode`) → revelação das peças adjacentes em sépia com `ExploreNode` animado automaticamente (sem exibir o popup redundante `UI_PLACE_EXPLORE_TOKEN` / `UI_PLACE_EXPLORE_TOKENS` em missões customizadas) → destaque do espaço inicial dos heróis (`PoolLocationHighlights`, padrão `A1_M1_S1_INTRO_2`: `"Coloque os heróis conforme indicado. Cada herói [b]examina 2[/b]."`).
 2. **Clique em `ExploreNode`:** exibe apenas `UI_CONFIRM_EXPLORE` (`"Explorar?"`) com `UI_CONFIRM` / `UI_CANCEL`. Nunca citar código da peça (`204A`) em gancho narrativo nem explicar como funciona adjacência.
 3. **Exploração da peça:** retira sépia, toca `PlayRevealTile()` e exibe `UI_EXPLORE_TILE_WITH_INTRO_FORMATTED` combinando descrição ambiental (`TILE_*` / `CH1_TILE_DESC_*`) + `UI_DISCARD_EXPLORE_TOKEN_WITH_INSPIRATION` (ou `UI_DISCARD_EXPLORE_TOKEN` em Hard).
 4. **Revelação de token na peça:** move câmera, revela o `GameNode` e exibe `PLACE_PERSON`, `PLACE_SEARCH` ou `PLACE_THREAT` com uma frase ambiental curta (`*_PLACE`).
@@ -92,7 +92,7 @@ Terrenos oficiais (`TERRAIN_NODE_INFO_TABLES`, `TERRAIN_NODE_TABLE_TEST`, `TERRA
 
 ## Checklist para Novas Campanhas
 - Declarar constantes para os glifos `\uF4xx` e evitar nomes escritos de atributos, dano ou medo.
-- Reutilizar `UI_CONFIRM_EXPLORE`, `UI_PLACE_EXPLORE_TOKEN(S)`, `UI_EXPLORE_TILE_WITH_INTRO_FORMATTED`, `UI_DISCARD_EXPLORE_TOKEN*`, `PLACE_*`, `UI_PASS`/`UI_FAIL` e `UI_AWARD_TITLE_CHOOSE_HERO`.
+- Reutilizar `UI_CONFIRM_EXPLORE`, `UI_EXPLORE_TILE_WITH_INTRO_FORMATTED`, `UI_DISCARD_EXPLORE_TOKEN*`, `UI_SPAWN_GROUP_FORMAT`, `PLACE_*`, `UI_PASS`/`UI_FAIL` e `UI_AWARD_TITLE_CHOOSE_HERO` (omitindo `UI_PLACE_EXPLORE_TOKEN(S)`, já que `tile.ExploreNode.Reveal(true, 0f)` anima a ficha diretamente no tabuleiro).
 - Separar `*_PLACE`, `*_INSPECT`, `*_TEST`, `*_PASS` e `*_FAIL` seguindo o tom narrativo curto das campanhas oficiais.
 - Manter `UI_Game.ClearAdventureRules()` vazio em missões normais.
 - Criar teste automatizado em `tests/` (espelhando `tests/test_chapter1_localization.ps1`) validando chaves, glifos e ausência de texto proibido.

@@ -100,10 +100,7 @@ namespace JimeMods
             }
 
             instance.Timers = new PlayMakerFSM[0];
-            if (instance.ActiveThreatEvents != null)
-            {
-                instance.ActiveThreatEvents.Clear();
-            }
+            CustomMissionEngine.ClearCustomThreatEvents(instance);
         }
 
         private static IEnumerator EmptyCoroutine()
@@ -200,6 +197,25 @@ namespace JimeMods
                     MissionSelectorRules.IsCustomManagedAdventureId(__instance.Model.Id))
                 {
                     __result = null;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(GameController), "CoroutinePerformThreatEvent")]
+        public static class GameControllerPerformThreatEventPatch
+        {
+            public static bool Prefix(PlayMakerFSM threatEventForRound, ref IEnumerator __result)
+            {
+                if (!ModPreferences.IsEnabled(Feature.CustomCampaign))
+                {
+                    return true;
+                }
+                IEnumerator customRoutine;
+                if (CustomMissionEngine.TryDispatchCustomThreatEvent(threatEventForRound, out customRoutine))
+                {
+                    __result = customRoutine;
                     return false;
                 }
                 return true;

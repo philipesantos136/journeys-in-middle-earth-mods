@@ -443,6 +443,10 @@ namespace JimeMods
                 "[i]Feras rondando a fogueira se juntam ao cerco dos trolls![/i]");
 
             // Marcos de Ameaça
+            Localization.ReplaceKey("CH2_THREAT_INFO_M1",
+                "[i]Passos pesados e grunhidos ecoam na floresta chuvosa — algo colossal ronda os desgarrados da Companhia.[/i]");
+            Localization.ReplaceKey("CH2_THREAT_INFO_M2",
+                "[i]Uivos e marchas fecham a Estrada do Leste conforme os perseguidores se aproximam da clareira.[/i]");
             Localization.ReplaceKey("CH2_THREAT_M1_SPAWN",
                 "[i]Um uivo rasga a tempestade! Montadores de warg — batedores avançados de Azog — chegam pelo oeste seguindo os rastros da Companhia.[/i]");
             Localization.ReplaceKey("CH2_THREAT_M2_SPAWN",

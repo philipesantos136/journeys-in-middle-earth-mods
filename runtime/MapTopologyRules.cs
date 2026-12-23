@@ -275,5 +275,68 @@ namespace JimeMods
 
             return "da trilha enevoada";
         }
+
+        public static float ScoreCompactRootPlacement(
+            int touchingEdges,
+            int walkableConnections,
+            float minDistOtherRoots,
+            float jitter)
+        {
+            return touchingEdges * 2.5f + walkableConnections * 1.0f + minDistOtherRoots * 0.9f + jitter;
+        }
+
+        public static float ScoreCompactClusterPlacement(
+            int touchingEdges,
+            int walkableConnections,
+            int distinctTouchedSections,
+            float projectedMaxSpan,
+            float projectedArea,
+            float distToCentroid,
+            bool touchesTargetBranch,
+            bool touchesStartWalkable,
+            float jitter)
+        {
+            float score = touchingEdges * 4.0f
+                        + walkableConnections * 1.2f
+                        + (distinctTouchedSections >= 2 ? 3.5f : 0f)
+                        - projectedMaxSpan * 1.1f
+                        - projectedArea * 0.025f
+                        - distToCentroid * 0.45f
+                        + (touchesTargetBranch ? 1.2f : 0f)
+                        + jitter;
+            if (touchesStartWalkable)
+            {
+                score -= 50.0f;
+            }
+            return score;
+        }
+
+        public static float ScoreCompactClimaxPlacement(
+            int touchingEdges,
+            int walkableConnections,
+            int distinctTouchedSections,
+            float projectedMaxSpan,
+            float distFromStart,
+            float targetIdealDistFromStart,
+            bool touchesPreferredBranch,
+            bool touchesStartWalkable,
+            float jitter)
+        {
+            float distDiff = distFromStart - targetIdealDistFromStart;
+            if (distDiff < 0f) distDiff = -distDiff;
+            float score = touchingEdges * 3.5f
+                        + walkableConnections * 1.0f
+                        + (distinctTouchedSections >= 2 ? 2.5f : 0f)
+                        - projectedMaxSpan * 0.85f
+                        - distDiff * 0.35f
+                        + (distFromStart >= 4.0f ? 1.5f : 0f)
+                        + (touchesPreferredBranch ? 2.5f : 0f)
+                        + jitter;
+            if (touchesStartWalkable)
+            {
+                score -= 100.0f;
+            }
+            return score;
+        }
     }
 }

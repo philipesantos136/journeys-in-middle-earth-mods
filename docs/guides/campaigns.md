@@ -31,13 +31,16 @@ Regras de unicidade global, preparo imediato, `IsTitleEarned` e `ownedOnly: true
 ## Padrões Técnicos Reutilizáveis
 - **Área isolada / rapto (padrão `17_The Barrow-Downs`):** a seção remota já nasce posicionada nas coordenadas corretas de `HexCube` do mapa principal. Quando o evento dispara, ela é revelada **já explorada** (`SetVisibility(true, true)`, `SetSepiaTone(false, false)`, `MapTileManager.Instance.PerformCloudReveal`, `HideNativeExploreNode`, `UpdateExteriorGlobalBounds`) e destacada com `PoolLocationHighlights`, enquanto as peças intermediárias permanecem ocultas sob nuvens. Ao explorar os vizinhos em sépia, as duas ilhas se reconectam sem segundo mapa.
 - **Remoção física de peça em jogo (padrão `100A`):** instruir evacuar todas as miniaturas para um espaço explorado adjacente, ocultar `Tile`/`Section` (`SetVisibility(false, true)`) e recalcular `ConnectedSpaces` / bounds.
-- **Topologia multi-frente e pistas dinâmicas:** reutilizar `runtime/MapTopologyRules.cs` para `2–3` frentes equilibradas sem becos sem névoa no turno 1 e dicas BFS ligadas à arte das peças em sépia.
+- **Topologia multi-frente compacta e pistas dinâmicas:** reutilizar `runtime/MapTopologyRules.cs` e `src/CustomMissionEngine.cs` (`TryAttachCompactRootToStart` + `TryAttachCompactClusterTile`) para `2–3` frentes equilibradas e **intertravadas em múltiplas arestas** (montáveis em mesa física, sem "Y" alongado), sem becos sem névoa no turno 1, posicionamento de tokens/terrenos sem sobreposição (`ComputeNonOverlappingPosition`) e dicas BFS ligadas à arte das peças em sépia.
+- **Inimigos e marcos de Ameaça oficiais:** anunciar reforços com `PickExploredSpawnSpace` + `CoroutineAnnounceAndPlaceEnemyGroup` (`UI_SPAWN_GROUP_FORMAT` e destaque dourado no espaço explorado, capturando `originSpace` antes de `DestroyChapterNode`) e registrar marcos de Ameaça via `RegisterCustomThreatEvent` para dispararem imediatamente na Fase da Sombra (antes do Reagrupamento).
 
 ## Arquivos e Pontos de Entrada
-- `runtime/MapTopologyRules.cs` — cálculo de frentes, distribuição equilibrada e frases de marcos visuais.
+- `runtime/MapTopologyRules.cs` — cálculo de frentes, distribuição equilibrada, pontuação de clusterização compacta e frases de marcos visuais.
+- `src/CustomMissionEngine.cs` — motor compartilhado de bounds, câmera, clusterização compacta, tokens sem sobreposição, revelações animadas (sem popup redundante `UI_PLACE_EXPLORE_TOKEN(S)`), spawn oficial de inimigos e `ThreatEvent`s customizados.
+- `tests/test_custom_mission_engine.ps1` — guardrail automatizado varrendo todos os `Chapter*Controller.cs` e `Chapter*Patches.cs` (atuais e futuros).
 - `runtime/Chapter1Rules.cs`, `src/Chapter1Controller.cs`, `src/Chapter1Patches.cs`, `src/Chapter1Localization.cs` — Capítulo 1 (`9901`).
 - `runtime/Chapter2Rules.cs`, `src/Chapter2Controller.cs`, `src/Chapter2Patches.cs`, `src/Chapter2Localization.cs` — Capítulo 2 (`9902`).
-- `src/MissionLauncherPatches.cs` e `src/MissionSelectorModal.cs` — lançamento direto de debug (slot `-1`, pulando prólogo) e correção de `Adventure.Model` / `PlayMakerFSM`.
+- `src/MissionLauncherPatches.cs` e `src/MissionSelectorModal.cs` — lançamento direto de debug (slot `-1`, pulando prólogo), `Adventure.GetFSM`, `GameController.CoroutinePerformThreatEvent` e correção de `Adventure.Model` / `PlayMakerFSM`.
 - `docs/reference/map-tiles.md`, `docs/reference/lore-and-progression.md`, `docs/reference/seven-players-scaling.md` — referências de peças, `Lore` e escalonamento `2–7p`.
 
 ## Invariantes e Armadilhas Conhecidas
@@ -50,7 +53,7 @@ Regras de unicidade global, preparo imediato, `IsTitleEarned` e `ownedOnly: true
 ## Checklist para Novo Capítulo
 1. Abrir issue no GitHub e definir a mecânica assinatura sem repetir o capítulo anterior.
 2. Curar peças de `JME01 + JME05 + JME08` (sem colisão A/B) com fallback `JME01` e inimigos variados em `runtime/ChapterNRules.cs` (C# 5 puro).
-3. Usar `MapTopologyRules` para `2–3` frentes equilibradas e pistas dinâmicas BFS.
-4. Criar `ChapterNLocalization.cs` com glifos nativos (`\uF460`–`\uF47A`), zero regras amarelas (`AddAdventureRule`) e testes de localização/regras em `tests/`.
+3. Usar `MapTopologyRules` + `CustomMissionEngine` (`TryAttachCompactRootToStart`, `TryAttachCompactClusterTile`, `ComputeNonOverlappingPosition`, `CoroutineReveal*`, `CoroutineAnnounceAndPlaceEnemyGroup` e `RegisterCustomThreatEvent`) para `2–3` frentes compactas intertravadas, tokens sem sobreposição, spawn oficial de inimigos e marcos imediatos na Fase da Sombra.
+4. Criar `ChapterNLocalization.cs` com glifos nativos (`\uF460`–`\uF47A`), zero regras amarelas (`AddAdventureRule`), sem popup `UI_PLACE_EXPLORE_TOKEN(S)`, e testes de localização/regras em `tests/`.
 5. Selecionar `0–2` títulos temáticos (`1–33`, `ownedOnly: true`, sem duplicidade global), seguindo `docs/reference/lore-and-progression.md`.
-6. Conectar herança em `UnlockedChainEncounterIds`, registrar no `MissionSelector` / `Chapter1Controller.EnsureCustomAdventuresRegisteredInCollection()`, compilar com `scripts/build_runtime.ps1` e validar a suíte completa.
+6. Conectar herança em `UnlockedChainEncounterIds`, registrar no `MissionSelector` / `Chapter1Controller.EnsureCustomAdventuresRegisteredInCollection()`, compilar com `scripts/build_runtime.ps1` e validar a suíte completa (incluindo `tests/test_custom_mission_engine.ps1`).
