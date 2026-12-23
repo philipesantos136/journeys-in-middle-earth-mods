@@ -692,14 +692,15 @@ namespace JimeMods
             return result.ToArray();
         }
 
-        // Seleciona de forma deterministica uma secao segura para desmoronar sem desconectar
-        // Start -> ShelterMouth e (quando presente) Start -> GoblinCrack.
+        // Seleciona de forma deterministica uma secao revelada e segura para desmoronar sem
+        // desconectar Start -> ShelterMouth, Start -> GoblinCrack ou qualquer outra secao revelada.
         public static int SelectCollapsibleSectionId(
             int sectionCount,
             int[][] adjacency,
             int startSectionId,
             int shelterSectionId,
             int crackSectionId,
+            int revealedSectionMask,
             int[] priorityOrder)
         {
             if (sectionCount <= 2 || adjacency == null || startSectionId < 0 || startSectionId >= sectionCount)
@@ -711,7 +712,7 @@ namespace JimeMods
                 for (int i = 0; i < priorityOrder.Length; i++)
                 {
                     int cand = priorityOrder[i];
-                    if (IsSafeToCollapse(sectionCount, adjacency, startSectionId, shelterSectionId, crackSectionId, cand))
+                    if (IsSafeToCollapse(sectionCount, adjacency, startSectionId, shelterSectionId, crackSectionId, revealedSectionMask, cand))
                     {
                         return cand;
                     }
@@ -719,7 +720,7 @@ namespace JimeMods
             }
             for (int cand = sectionCount - 1; cand >= 0; cand--)
             {
-                if (IsSafeToCollapse(sectionCount, adjacency, startSectionId, shelterSectionId, crackSectionId, cand))
+                if (IsSafeToCollapse(sectionCount, adjacency, startSectionId, shelterSectionId, crackSectionId, revealedSectionMask, cand))
                 {
                     return cand;
                 }
@@ -733,13 +734,18 @@ namespace JimeMods
             int startSectionId,
             int shelterSectionId,
             int crackSectionId,
+            int revealedSectionMask,
             int candidateId)
         {
-            if (candidateId < 0 || candidateId >= sectionCount)
+            if (candidateId < 0 || candidateId >= sectionCount || candidateId >= 31)
             {
                 return false;
             }
             if (candidateId == startSectionId || candidateId == shelterSectionId || candidateId == crackSectionId)
+            {
+                return false;
+            }
+            if ((revealedSectionMask & (1 << candidateId)) == 0)
             {
                 return false;
             }
@@ -753,6 +759,18 @@ namespace JimeMods
             if (crackSectionId >= 0 && crackSectionId < sectionCount)
             {
                 if (!IsReachableWithout(sectionCount, adjacency, startSectionId, crackSectionId, candidateId))
+                {
+                    return false;
+                }
+            }
+            for (int s = 0; s < sectionCount && s < 31; s++)
+            {
+                if (s == candidateId || s == startSectionId)
+                {
+                    continue;
+                }
+                if ((revealedSectionMask & (1 << s)) != 0 &&
+                    !IsReachableWithout(sectionCount, adjacency, startSectionId, s, candidateId))
                 {
                     return false;
                 }
@@ -1722,11 +1740,11 @@ namespace JimeMods
             {
                 return "CH3_OBJ_ACT1_SEARCH";
             }
-            if (state.Act >= 3 || state.AmbushAlerted)
+            if (state.AmbushAlerted)
             {
                 return "CH3_OBJ_ACT3_SEAL";
             }
-            if (state.Act == 2)
+            if (state.Act >= 2)
             {
                 return "CH3_OBJ_ACT2_SHELTER";
             }

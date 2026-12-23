@@ -61,7 +61,7 @@ Assert-Equal ([JimeMods.Chapter3Rules]::ItemOldMapFallbackId) 64 'Old Map fallba
 Assert-Equal ([JimeMods.Chapter3Rules]::TitleStoneTalkerId) 2 'Title Stone Talker ID'
 Assert-Equal ([JimeMods.Chapter3Rules]::TitleGaleRockId) 11 'Title Gale Rock ID'
 
-# 4. SelectCollapsibleSectionId (BFS anti-softlock em ponte critica / cut-vertex)
+# 4. SelectCollapsibleSectionId (BFS anti-softlock + apenas secoes reveladas sem ilhar outras reveladas)
 # Grafo em linha 0 - 1 - 2 - 3 (1 e cut-vertex; nao pode colapsar!)
 $lineAdj = [int[][]]@(
     [int[]]@(1),
@@ -69,10 +69,11 @@ $lineAdj = [int[][]]@(
     [int[]]@(1, 3),
     [int[]]@(2)
 )
-$pickedLine = [JimeMods.Chapter3Rules]::SelectCollapsibleSectionId(4, $lineAdj, 0, 2, 3, [int[]]@(1))
+$allMask4 = 15
+$pickedLine = [JimeMods.Chapter3Rules]::SelectCollapsibleSectionId(4, $lineAdj, 0, 2, 3, $allMask4, [int[]]@(1))
 Assert-Equal $pickedLine -1 'Cut-vertex must never collapse when no alternate path exists'
 
-# Grafo com rota alternativa: 0 - 1 - 2 - 3 e 0 - 4 - 2 (1 pode colapsar com seguranca!)
+# Grafo com rota alternativa: 0 - 1 - 2 - 3 e 0 - 4 - 2 (1 pode colapsar quando revelado!)
 $loopAdj = [int[][]]@(
     [int[]]@(1, 4),
     [int[]]@(0, 2),
@@ -80,12 +81,43 @@ $loopAdj = [int[][]]@(
     [int[]]@(2),
     [int[]]@(0, 2)
 )
-$pickedLoop = [JimeMods.Chapter3Rules]::SelectCollapsibleSectionId(5, $loopAdj, 0, 2, 3, [int[]]@(1, 4))
-Assert-Equal $pickedLoop 1 'Preferred bridge collapses when alternate path 0-4-2 preserves connectivity'
+$allMask5 = 31
+$pickedLoop = [JimeMods.Chapter3Rules]::SelectCollapsibleSectionId(5, $loopAdj, 0, 2, 3, $allMask5, [int[]]@(1, 4))
+Assert-Equal $pickedLoop 1 'Preferred bridge collapses when revealed and alternate path 0-4-2 preserves connectivity'
+
+# Peca preferencial NAO revelada (bit 1 apagado em mask 1|4|8|16 = 29) deve ser rejeitada e cair para 4
+$unrevealedMask = 1 + 4 + 8 + 16
+$pickedHidden = [JimeMods.Chapter3Rules]::SelectCollapsibleSectionId(5, $loopAdj, 0, 2, 3, $unrevealedMask, [int[]]@(1, 4))
+Assert-Equal $pickedHidden 4 'Unrevealed preferred section must be skipped in favor of safe revealed section 4'
 
 # Nunca colapsa Start (0), Shelter (2) ou GoblinCrack (3)
-$pickedSafe = [JimeMods.Chapter3Rules]::SelectCollapsibleSectionId(5, $loopAdj, 0, 2, 3, [int[]]@(0, 2, 3, 4))
+$pickedSafe = [JimeMods.Chapter3Rules]::SelectCollapsibleSectionId(5, $loopAdj, 0, 2, 3, $allMask5, [int[]]@(0, 2, 3, 4))
 Assert-Equal $pickedSafe 4 'Skips Start/Shelter/Crack and picks safe alternate 4'
+
+# Ponte em frente lateral que ilharia outra peca revelada (0-1-4 revelados; Shelter=2, Crack=3 noutra frente) deve ser rejeitada
+$sideBranchAdj = [int[][]]@(
+    [int[]]@(1, 2),
+    [int[]]@(0, 4),
+    [int[]]@(0, 3),
+    [int[]]@(2),
+    [int[]]@(1)
+)
+$sideMask = 1 + 2 + 4 + 8 + 16
+$pickedSide = [JimeMods.Chapter3Rules]::SelectCollapsibleSectionId(5, $sideBranchAdj, 0, 2, 3, $sideMask, [int[]]@(1))
+Assert-Equal $pickedSide 4 'Bridge 1 must NOT collapse when it would isolate revealed tile 4; leaf 4 is safe'
+
+# Somente 0 e 1 revelados (sem Shelter/Crack ainda), mas 4 revelado atras de 1 -> retorna -1 se nao houver folha segura
+$onlyBridgeMask = 1 + 2 + 16
+$pickedOnlyBridge = [JimeMods.Chapter3Rules]::SelectCollapsibleSectionId(5, $sideBranchAdj, 0, -1, -1, $onlyBridgeMask, [int[]]@(1))
+Assert-Equal $pickedOnlyBridge 4 'Skips bridge 1 that isolates 4 even with Shelter=-1'
+
+# Objetivo do HUD nao deve antecipar Capataz da Fenda antes de AmbushAlerted
+$objState = New-Object JimeMods.Chapter3State
+$objState.Act = 3
+$objState.AmbushAlerted = $false
+Assert-Equal ([JimeMods.Chapter3Rules]::GetObjectiveKey($objState)) 'CH3_OBJ_ACT2_SHELTER' 'Act 3 without ambush keeps Act 2 objective'
+$objState.AmbushAlerted = $true
+Assert-Equal ([JimeMods.Chapter3Rules]::GetObjectiveKey($objState)) 'CH3_OBJ_ACT3_SEAL' 'Act 3 with ambush shows seal/foreman objective'
 
 # 5. ComputeAdjacentHiddenSections ignora secao colapsada
 $hidden = [JimeMods.Chapter3Rules]::ComputeAdjacentHiddenSections([int[]]@(0, 1, 2, 3), 1, 2)

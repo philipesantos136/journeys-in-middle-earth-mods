@@ -2035,7 +2035,7 @@ namespace JimeMods
                 }
             }
 
-            int selectedIndex = 0;
+            int selectedIndex = -1;
             bool done = false;
             MessagePopup dialog = SingletonBehaviour<UI_Game>.Instance.MessageDialog;
             while (dialog.IsShowingMessage)
@@ -2059,7 +2059,7 @@ namespace JimeMods
                 packet,
                 default(PopupOptions),
                 portraits,
-                delegate { return true; },
+                delegate { return selectedIndex >= 0; },
                 delegate(bool wasSkipped)
                 {
                     done = true;

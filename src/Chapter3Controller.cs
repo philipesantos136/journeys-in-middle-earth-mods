@@ -576,6 +576,7 @@ namespace JimeMods
         {
             Chapter3Localization.RegisterAll();
             EnsureTerrainPoolsLoaded();
+            LoadStateFromSave();
             DeactivateTileBucket(customTiles);
 
             if (serializedAdventure == null)
@@ -807,66 +808,7 @@ namespace JimeMods
                 yield break;
             }
 
-            // Heranca 1: Adaga de Gondolin (Cap. 2) — escolha interativa + teste opcional.
-            if (chains.Contains(Chapter3Rules.ChainCh2GondolinDagger) && !State.CarryoverGondolin)
-            {
-                State.CarryoverGondolin = true;
-                int chosenIdx = -1;
-                yield return CoroutineShowChoiceDialogue(
-                    "CH3_CARRYOVER_GONDOLIN_PROMPT",
-                    new string[] { "CH3_CARRYOVER_GONDOLIN_BTN_SCOUT", "CH3_CARRYOVER_GONDOLIN_BTN_STEADY" },
-                    delegate(int idx) { chosenIdx = idx; });
-                if (chosenIdx == 0)
-                {
-                    bool passed = false;
-                    yield return CustomMissionEngine.CoroutineAskPassFailRaw(
-                        "CH3_DYNAMIC_CARRYOVER_GONDOLIN",
-                        Localization.Get("CH3_CARRYOVER_GONDOLIN_TEST", true, 0uL),
-                        delegate(bool r) { passed = r; });
-                    if (passed)
-                    {
-                        ApplyThreatDelta(-2);
-                        yield return CoroutineShowDialogue("CH3_CARRYOVER_GONDOLIN_PASS");
-                    }
-                    else
-                    {
-                        ApplyThreatDelta(1);
-                        yield return CoroutineShowDialogue("CH3_CARRYOVER_GONDOLIN_FAIL");
-                    }
-                }
-                else
-                {
-                    yield return CoroutineShowDialogue("CH3_CARRYOVER_GONDOLIN_STEADY");
-                }
-            }
-
-            // Heranca 2: Desfecho dos trolls (Cap. 2).
-            if (chains.Contains(Chapter3Rules.ChainCh2TrollsPetrified) && !State.CarryoverTrollsPetrified)
-            {
-                State.CarryoverTrollsPetrified = true;
-                ApplyThreatDelta(-1);
-                yield return CoroutineShowDialogue("CH3_CARRYOVER_PETRIFIED");
-            }
-            else if (chains.Contains(Chapter3Rules.ChainCh2TrollsDefeated) && !State.CarryoverTrollsSlain)
-            {
-                State.CarryoverTrollsSlain = true;
-                bool passed = false;
-                yield return CustomMissionEngine.CoroutineAskPassFailRaw(
-                    "CH3_DYNAMIC_CARRYOVER_SLAIN",
-                    Localization.Get("CH3_CARRYOVER_SLAIN_TEST", true, 0uL),
-                    delegate(bool r) { passed = r; });
-                if (passed)
-                {
-                    yield return CoroutineShowDialogue("CH3_CARRYOVER_SLAIN_PASS");
-                }
-                else
-                {
-                    yield return CoroutineShowDialogue("CH3_CARRYOVER_SLAIN_FAIL");
-                    yield return CoroutineSelectHeroForMessage("CH3_CARRYOVER_SLAIN_CHOOSE", null, rawText: false);
-                }
-            }
-
-            // Heranca 3: Penalidade por fuga no Cap. 2.
+            // Heranca 3 primeiro: aplica +2 Ameaca da fuga no Cap. 2 antes dos bonus subsequentes.
             if (chains.Contains(Chapter3Rules.ChainCh2ThreatFallback) && !State.CarryoverThreatPenalty)
             {
                 State.CarryoverThreatPenalty = true;
@@ -888,13 +830,77 @@ namespace JimeMods
                 }
             }
 
+            // Heranca 1: Adaga de Gondolin (Cap. 2) — escolha interativa + teste opcional.
+            if (chains.Contains(Chapter3Rules.ChainCh2GondolinDagger) && !State.CarryoverGondolin)
+            {
+                State.CarryoverGondolin = true;
+                int chosenIdx = -1;
+                yield return CoroutineShowChoiceDialogue(
+                    "CH3_CARRYOVER_GONDOLIN_PROMPT",
+                    new string[] { "CH3_CARRYOVER_GONDOLIN_BTN_SCOUT", "CH3_CARRYOVER_GONDOLIN_BTN_STEADY" },
+                    delegate(int idx) { chosenIdx = idx; });
+                if (chosenIdx == 0)
+                {
+                    bool passed = false;
+                    yield return CustomMissionEngine.CoroutineAskPassFailRaw(
+                        "CH3_DYNAMIC_CARRYOVER_GONDOLIN",
+                        Localization.Get("CH3_CARRYOVER_GONDOLIN_TEST", true, 0uL),
+                        delegate(bool r) { passed = r; });
+                    if (passed)
+                    {
+                        if (GameData.GlobalVariables.AdventureThreat > 0)
+                        {
+                            ApplyThreatDelta(-2);
+                            yield return CoroutineShowDialogue("CH3_CARRYOVER_GONDOLIN_PASS");
+                        }
+                        else
+                        {
+                            yield return CoroutineShowDialogue("CH3_CARRYOVER_GONDOLIN_PASS_SCOUT");
+                        }
+                    }
+                    else
+                    {
+                        ApplyThreatDelta(1);
+                        yield return CoroutineShowDialogue("CH3_CARRYOVER_GONDOLIN_FAIL");
+                    }
+                }
+                else
+                {
+                    yield return CoroutineShowDialogue("CH3_CARRYOVER_GONDOLIN_STEADY");
+                }
+            }
+
+            // Heranca 2: Desfecho dos trolls (Cap. 2).
+            if (chains.Contains(Chapter3Rules.ChainCh2TrollsPetrified) && !State.CarryoverTrollsPetrified)
+            {
+                State.CarryoverTrollsPetrified = true;
+                yield return CoroutineShowDialogue("CH3_CARRYOVER_PETRIFIED");
+            }
+            else if (chains.Contains(Chapter3Rules.ChainCh2TrollsDefeated) && !State.CarryoverTrollsSlain)
+            {
+                State.CarryoverTrollsSlain = true;
+                bool passed = false;
+                yield return CustomMissionEngine.CoroutineAskPassFailRaw(
+                    "CH3_DYNAMIC_CARRYOVER_SLAIN",
+                    Localization.Get("CH3_CARRYOVER_SLAIN_TEST", true, 0uL),
+                    delegate(bool r) { passed = r; });
+                if (passed)
+                {
+                    yield return CoroutineShowDialogue("CH3_CARRYOVER_SLAIN_PASS");
+                }
+                else
+                {
+                    yield return CoroutineShowDialogue("CH3_CARRYOVER_SLAIN_FAIL");
+                    yield return CoroutineSelectHeroForMessage("CH3_CARRYOVER_SLAIN_CHOOSE", null, rawText: false);
+                }
+            }
+
             // Heranca 4: Poneis salvos (Cap. 2) ou bau da carroca (Cap. 1).
             if ((chains.Contains(Chapter3Rules.ChainCh2PoniesSaved) || chains.Contains(Chapter3Rules.ChainCh1WagonTitle)) &&
                 !State.CarryoverPoniesSaved && !State.CarryoverCh1Wagon)
             {
                 State.CarryoverPoniesSaved = chains.Contains(Chapter3Rules.ChainCh2PoniesSaved);
                 State.CarryoverCh1Wagon = chains.Contains(Chapter3Rules.ChainCh1WagonTitle);
-                ApplyThreatDelta(-1);
                 yield return CoroutineShowDialogue("CH3_CARRYOVER_SUPPLIES_BONUS");
             }
         }
@@ -927,8 +933,15 @@ namespace JimeMods
             {
                 if (passed)
                 {
-                    ApplyThreatDelta(-2);
-                    yield return CoroutineShowRawDialogue("CH3_DYNAMIC_OPENING_RESULT", string.Format(Localization.Get("CH3_OPENING_PASS_B", true, 0uL), heroName));
+                    if (GameData.GlobalVariables.AdventureThreat > 0)
+                    {
+                        ApplyThreatDelta(-2);
+                        yield return CoroutineShowRawDialogue("CH3_DYNAMIC_OPENING_RESULT", string.Format(Localization.Get("CH3_OPENING_PASS_B", true, 0uL), heroName));
+                    }
+                    else
+                    {
+                        yield return CoroutineShowRawDialogue("CH3_DYNAMIC_OPENING_RESULT", string.Format(Localization.Get("CH3_OPENING_PASS_B_SCOUT", true, 0uL), heroName));
+                    }
                 }
                 else
                 {
@@ -1011,10 +1024,10 @@ namespace JimeMods
                 State.Act = 2;
                 yield return CoroutineShowDialogue("CH3_ACT2_BANNER");
             }
-            else if (slot != null && slot.Role == Chapter3TileRole.GoblinCrack && State.Act < 3)
+            else if (slot != null && slot.Role == Chapter3TileRole.GoblinCrack && State.Act < 2)
             {
-                State.Act = 3;
-                yield return CoroutineShowDialogue("CH3_ACT3_BANNER");
+                State.Act = Math.Max(State.Act, 2);
+                yield return CoroutineShowDialogue("CH3_ACT2_BANNER");
             }
 
             yield return CoroutineRevealTokensForSection(secId);
@@ -1107,6 +1120,17 @@ namespace JimeMods
                     if (sec.Id == State.CollapsedSectionId)
                     {
                         HideNativeExploreNode(tile);
+                        if (SingletonBehaviour<GameViewHighlightManager>.IsInitialized &&
+                            SingletonBehaviour<GameViewHighlightManager>.Instance.TileCloudPairs != null &&
+                            SingletonBehaviour<GameViewHighlightManager>.Instance.TileCloudPairs.ContainsKey(tile.gameObject))
+                        {
+                            GameObject cloud = SingletonBehaviour<GameViewHighlightManager>.Instance.TileCloudPairs[tile.gameObject];
+                            SingletonBehaviour<GameViewHighlightManager>.Instance.TileCloudPairs.Remove(tile.gameObject);
+                            if (cloud != null)
+                            {
+                                cloud.SetActive(false);
+                            }
+                        }
                         if (tile.SharedMaterial != null)
                         {
                             tile.SharedMaterial.renderQueue = -1;
@@ -1399,7 +1423,7 @@ namespace JimeMods
 
         public static void OnEnemyGroupDefeated(EnemyGroup group, bool forceDelete)
         {
-            if (forceDelete || group == null || string.IsNullOrEmpty(group.UniqueNameKey))
+            if (group == null || (forceDelete && group.CurrentHealth > 0) || string.IsNullOrEmpty(group.UniqueNameKey))
             {
                 return;
             }
@@ -1488,6 +1512,24 @@ namespace JimeMods
             if (res.TriggerCollapse && !State.CollapseTriggered)
             {
                 yield return CoroutineTriggerMountainCollapse();
+                if (originSpace != null && originSpace.Tile != null && !originSpace.Tile.IsVisible)
+                {
+                    originSpace = null;
+                }
+                int m1Threshold = Chapter3Rules.GetThreatMilestone1(GetPlayerCount());
+                if (GameData.GlobalVariables.AdventureThreat >= m1Threshold && !State.ThreatMilestone1Triggered)
+                {
+                    State.ThreatMilestone1Triggered = true;
+                    Adventure adv = SingletonBehaviour<GameController>.Instance != null
+                        ? SingletonBehaviour<GameController>.Instance.CurrentAdventure
+                        : null;
+                    CustomMissionEngine.UnregisterCustomThreatEvent(adv, "CH3_THREAT_INFO_M1");
+                    if (SingletonBehaviour<UI_Game>.Instance != null && SingletonBehaviour<UI_Game>.Instance.ThreatMeter != null)
+                    {
+                        SingletonBehaviour<UI_Game>.Instance.ThreatMeter.RemoveMarker(m1Threshold, tween: true);
+                        SingletonBehaviour<UI_Game>.Instance.ThreatMeter.ResetHighlightMarker();
+                    }
+                }
             }
 
             if (res.Spawns != null && res.Spawns.Length > 0)
@@ -1554,6 +1596,7 @@ namespace JimeMods
                 0,
                 State.ShelterSectionId,
                 State.GoblinCrackSectionId,
+                State.RevealedSectionMask,
                 priorityOrder);
 
             if (collapseSecId < 0)
@@ -1584,9 +1627,9 @@ namespace JimeMods
                 ? collapseTile.Model.Id
                 : ("Section_" + collapseSecId);
 
-            if (!collapseTile.IsVisible)
+            if (SingletonBehaviour<MapTileManager>.IsInitialized)
             {
-                collapseTile.SetVisibility(true, true);
+                SingletonBehaviour<MapTileManager>.Instance.PerformCloudReveal(collapseTile);
             }
             CustomMissionEngine.FocusCameraSmooth(collapseTile.Bounds.center, 0.55f, 0.45f);
             yield return new WaitForSeconds(0.55f);
@@ -1631,15 +1674,21 @@ namespace JimeMods
                 Chapter3TileRole.SteepCrags,
                 Chapter3TileRole.SulphurRocks,
                 Chapter3TileRole.RidgeRiver,
-                Chapter3TileRole.StoneBridge
+                Chapter3TileRole.StoneBridge,
+                Chapter3TileRole.StatueRidge,
+                Chapter3TileRole.WindSweptRock,
+                Chapter3TileRole.RazorSpire
             };
             for (int r = 0; r < preferredRoles.Length; r++)
             {
                 for (int i = 0; i < CurrentPlan.Count; i++)
                 {
-                    if (CurrentPlan[i].Role == preferredRoles[r] && !order.Contains(CurrentPlan[i].Index))
+                    int secIdx = CurrentPlan[i].Index;
+                    if (CurrentPlan[i].Role == preferredRoles[r] &&
+                        State.IsSectionRevealed(secIdx) &&
+                        !order.Contains(secIdx))
                     {
-                        order.Add(CurrentPlan[i].Index);
+                        order.Add(secIdx);
                     }
                 }
             }
@@ -2291,7 +2340,7 @@ namespace JimeMods
                 }
             }
 
-            int selectedIndex = 0;
+            int selectedIndex = -1;
             bool done = false;
             MessagePopup dialog = SingletonBehaviour<UI_Game>.Instance.MessageDialog;
             while (dialog.IsShowingMessage) yield return null;
@@ -2312,7 +2361,7 @@ namespace JimeMods
                 packet,
                 default(PopupOptions),
                 portraits,
-                delegate { return true; },
+                delegate { return selectedIndex >= 0; },
                 delegate(bool wasSkipped) { done = true; dialog.Close(false, null); },
                 delegate(int idx) { selectedIndex = idx; },
                 canSkip: false);

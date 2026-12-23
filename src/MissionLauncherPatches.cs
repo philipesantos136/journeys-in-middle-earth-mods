@@ -9,7 +9,7 @@ namespace JimeMods
 {
     /// <summary>
     /// Patches Harmony responsaveis por preparar o carregamento direto de missoes (debug)
-    /// e garantir que prefabs clonados de aventuras customizadas (9901 e 9902) tenham
+    /// e garantir que prefabs clonados de aventuras customizadas (9901, 9902 e 9903) tenham
     /// Adventure.Model e PlayMakerFSM corrigidos mesmo sobre Assembly-CSharp.dll original.
     /// </summary>
     public static class MissionLauncherPatches

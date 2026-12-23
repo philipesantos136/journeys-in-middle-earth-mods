@@ -54,13 +54,15 @@ namespace JimeMods
                 "Um herói com a memória da toca testa " + GlyphWisdom + " ou " + GlyphWit + "; 2.");
             Localization.ReplaceKey("CH3_CARRYOVER_GONDOLIN_PASS",
                 "[i]O fulgor azulado revela fendas seguras na rocha e sombras que recuam diante da luz antiga.[/i]\n\nReduza a ameaça em 2. Cada herói ganha 1 inspiração.");
+            Localization.ReplaceKey("CH3_CARRYOVER_GONDOLIN_PASS_SCOUT",
+                "[i]O fulgor azulado revela fendas seguras na rocha e sombras que recuam diante da luz antiga.[/i]\n\nCada herói ganha 1 inspiração e [b]examina 1[/b] adicional na preparação.");
             Localization.ReplaceKey("CH3_CARRYOVER_GONDOLIN_FAIL",
                 "[i]A luz atrai olhares distantes no nevoeiro antes de se apagar sob a chuva.[/i]\n\nAumente a ameaça em 1.");
             Localization.ReplaceKey("CH3_CARRYOVER_GONDOLIN_STEADY",
                 "[i]Com disciplina silenciosa, o grupo evita alarde enquanto ganha fôlego na subida.[/i]\n\nCada herói ganha 1 inspiração.");
 
             Localization.ReplaceKey("CH3_CARRYOVER_PETRIFIED",
-                "[i]Os ecos do triunfo ao amanhecer na Capa dos Trolls correm entre os viajantes: ninguém duvida mais da calma da Companhia sob pressão.[/i]\n\nReduza a ameaça em 1. Cada herói ganha 1 inspiração.");
+                "[i]Os ecos do triunfo ao amanhecer na Capa dos Trolls correm entre os viajantes: ninguém duvida mais da calma da Companhia sob pressão.[/i]\n\nCada herói ganha 1 inspiração e [b]examina 1[/b] adicional.");
             Localization.ReplaceKey("CH3_CARRYOVER_SLAIN_TEST",
                 "[i]A luta feroz contra os trolls deixou cicatrizes duras — e os passos pesados na neblina trazem lembranças amargas daquela noite.[/i]\n\nUm herói testa " + GlyphSpirit + " ou " + GlyphMight + "; 2.");
             Localization.ReplaceKey("CH3_CARRYOVER_SLAIN_PASS",
@@ -80,7 +82,7 @@ namespace JimeMods
                 "Selecione o herói que sofre 1 " + GlyphDamage + " virado para baixo.");
 
             Localization.ReplaceKey("CH3_CARRYOVER_SUPPLIES_BONUS",
-                "[i]As mantas da carroça de Gandalf e os arreios salvos na floresta dos trolls mantêm a carga enxuta e a tropa aquecida sob o vento.[/i]\n\nReduza a ameaça em 1. Cada herói [b]examina 1[/b] adicional.");
+                "[i]As mantas da carroça de Gandalf e os arreios salvos na floresta dos trolls mantêm a carga enxuta e a tropa aquecida sob o vento.[/i]\n\nCada herói ganha 1 inspiração e [b]examina 1[/b] adicional na preparação.");
 
             Localization.ReplaceKey("CH3_OPENING_SELECT_HERO",
                 "[i]O Primeiro Trovão dos Gigantes! Um estrondo ensurdecedor parte uma laje sobre a trilha e derruba pedregulhos rolando em direção ao grupo.[/i]\n\nEscolha o herói que toma a frente do grupo.");
@@ -100,6 +102,8 @@ namespace JimeMods
                 "{0} testa " + GlyphAgility + " ou " + GlyphWit + "; 2.");
             Localization.ReplaceKey("CH3_OPENING_PASS_B",
                 "[i]{0} encontra uma curva protegida sob um saliente que encurta o caminho para o alto.[/i]\n\nReduza a ameaça em 2. {0} ganha 1 inspiração.");
+            Localization.ReplaceKey("CH3_OPENING_PASS_B_SCOUT",
+                "[i]{0} encontra uma curva protegida sob um saliente que encurta o caminho para o alto.[/i]\n\n{0} ganha 1 inspiração. Cada herói [b]examina 1[/b] adicional na preparação.");
             Localization.ReplaceKey("CH3_OPENING_FAIL_B",
                 "[i]O desvio expõe o grupo a rajadas geladas e atrasa a escalada.[/i]\n\n{0} sofre 1 " + GlyphFear + " virado para baixo. Aumente a ameaça em 1.");
 
@@ -184,7 +188,7 @@ namespace JimeMods
             Localization.ReplaceKey("CH3_RAZOR_SPIRE_INSPECT", "[i]Sob um manto rasgado, um viajante aponta para nuvens pesadas se acumulando atrás da crista.[/i]");
             Localization.ReplaceKey("CH3_BTN_SCOUT_SPIRE", "Sondar o horizonte");
             Localization.ReplaceKey("CH3_RAZOR_SPIRE_TEST", "Teste " + GlyphWisdom + " ou " + GlyphSpirit + "; 2.");
-            Localization.ReplaceKey("CH3_RAZOR_SPIRE_PASS", "[i]A visão do alto mostra uma abertura seca na encosta distante antes que a neblina feche.[/i]\n\nGanhe 1 " + GlyphSuccess + " de saber e uma pista valiosa.");
+            Localization.ReplaceKey("CH3_RAZOR_SPIRE_PASS", "[i]A visão do alto mostra uma abertura seca na encosta distante antes que a neblina feche.[/i]\n\nGanhe 1 de saber e uma pista valiosa.");
             Localization.ReplaceKey("CH3_RAZOR_SPIRE_FAIL", "[i]Um grito agudo desce das nuvens altas e uma sombra alada mergulha sobre o pico![/i]\n\nSofra 1 " + GlyphFear + " virado para baixo. Aumente a ameaça em 2.");
 
             Localization.ReplaceKey("CH3_DWARF_RELIC_PLACE", "um estojo de couro lacrado com runas");

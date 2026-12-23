@@ -368,6 +368,7 @@ namespace JimeMods
             Chapter1Controller.EnsureCustomAdventuresRegisteredInCollection();
             Chapter1Localization.RegisterAll();
             Chapter2Localization.RegisterAll();
+            Chapter3Localization.RegisterAll();
 
             int prevCampaignId = GetSelectedCampaign() != null ? GetSelectedCampaign().Id : -1;
             int prevAdventureId = GetSelectedAdventure() != null ? GetSelectedAdventure().Id : -1;

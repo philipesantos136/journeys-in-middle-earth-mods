@@ -206,6 +206,27 @@ if (Test-Path $ch3Path) {
     if ($ch3Code -notmatch 'SetVisibility\s*\(\s*false\s*,\s*true\s*\)') {
         Add-Failure 'Chapter3Controller.cs must use HideTile native SetVisibility(false, true)'
     }
+    $restoreMatch3 = [regex]::Match($ch3Code, 'public static void RestoreJourneyMap\([\s\S]*?\)\s*\{(?<body>[\s\S]*?)\r?\n        \}')
+    if (!$restoreMatch3.Success -or $restoreMatch3.Groups['body'].Value -notmatch 'LoadStateFromSave\s*\(\s*\)') {
+        Add-Failure 'Chapter3Controller.cs RestoreJourneyMap must call LoadStateFromSave()'
+    }
+    $recreateMatch3 = [regex]::Match($ch3Code, 'public static void RecreateFromSaveState\s*\(\s*\)\s*\{(?<body>[\s\S]*?)\r?\n        \}')
+    if (!$recreateMatch3.Success -or $recreateMatch3.Groups['body'].Value -notmatch 'TileCloudPairs') {
+        Add-Failure 'Chapter3Controller.cs RecreateFromSaveState must clean up TileCloudPairs for collapsed tile'
+    }
+}
+
+# 9. Guardrails de spawn seguro e registro de localizacao no seletor
+$pickMatch = [regex]::Match($engineCode, 'public static TileSpace PickExploredSpawnSpace\([\s\S]*?\)\s*\{(?<body>[\s\S]*?)\r?\n        \}')
+if (!$pickMatch.Success -or $pickMatch.Groups['body'].Value -notmatch 'preferredSpace\.Tile\.IsVisible') {
+    Add-Failure 'CustomMissionEngine.PickExploredSpawnSpace must validate preferredSpace.Tile.IsVisible'
+}
+$selectorModalPath = Join-Path $srcRoot 'MissionSelectorModal.cs'
+if (Test-Path $selectorModalPath) {
+    $selectorModalCode = Strip-Comments (Get-Content -Raw -Encoding UTF8 $selectorModalPath)
+    if ($selectorModalCode -notmatch 'Chapter3Localization\.RegisterAll\s*\(\s*\)') {
+        Add-Failure 'MissionSelectorModal.cs must call Chapter3Localization.RegisterAll()'
+    }
 }
 
 if ($failures.Count -gt 0) {

@@ -1104,11 +1104,15 @@ namespace JimeMods
             int preferredSectionId,
             HashSet<TileSpace> avoidSpaces = null)
         {
-            if (preferredSpace != null && (avoidSpaces == null || !avoidSpaces.Contains(preferredSpace)))
+            bool preferredValid = preferredSpace != null &&
+                                  preferredSpace.Tile != null &&
+                                  preferredSpace.Tile.IsVisible &&
+                                  preferredSpace.Tile.IsExplored;
+            if (preferredValid && (avoidSpaces == null || !avoidSpaces.Contains(preferredSpace)))
             {
                 return preferredSpace;
             }
-            if (preferredSpace != null && preferredSpace.Tile != null && preferredSpace.Tile.Spaces != null)
+            if (preferredValid && preferredSpace.Tile.Spaces != null)
             {
                 for (int i = 0; i < preferredSpace.Tile.Spaces.Length; i++)
                 {

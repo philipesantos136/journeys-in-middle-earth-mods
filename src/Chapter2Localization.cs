@@ -59,6 +59,8 @@ namespace JimeMods
                 "Selecione o herói que sofre 1 " + GlyphFear + " e 1 " + GlyphDamage + " virados para baixo.");
             Localization.ReplaceKey("CH2_CARRYOVER_WAGON_BONUS",
                 "[i]O baú resgatado da carroça de Gandalf rende ervas aromáticas e capas enceradas que protegem a Companhia da tempestade.[/i]\n\nReduza a ameaça em 1. Cada herói [b]examina 1[/b] adicional na preparação.");
+            Localization.ReplaceKey("CH2_CARRYOVER_WAGON_BONUS_ZERO",
+                "[i]O baú resgatado da carroça de Gandalf rende ervas aromáticas e capas enceradas que protegem a Companhia da tempestade.[/i]\n\nCada herói ganha 1 inspiração e [b]examina 1[/b] adicional na preparação.");
             Localization.ReplaceKey("CH2_OPENING_STORM_TEST",
                 "[i]Um relâmpago rasga as nuvens baixas sobre a Estrada do Leste! Assustados pelo trovão, os pôneis da carga disparam na lama enquanto os fardos ameaçam cair ribanceira abaixo. {0} salta à frente para segurar as rédeas.[/i]\n\n{0} testa " + GlyphAgility + " ou " + GlyphSpirit + "; 2.");
             Localization.ReplaceKey("CH2_OPENING_STORM_PASS",

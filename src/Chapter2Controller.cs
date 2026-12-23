@@ -827,8 +827,15 @@ namespace JimeMods
             }
             if (chains.Contains(Chapter2Rules.ChainCh1WagonTitle))
             {
-                ApplyThreatDelta(-1);
-                yield return CoroutineShowDialogue("CH2_CARRYOVER_WAGON_BONUS");
+                if (GameData.GlobalVariables.AdventureThreat > 0)
+                {
+                    ApplyThreatDelta(-1);
+                    yield return CoroutineShowDialogue("CH2_CARRYOVER_WAGON_BONUS");
+                }
+                else
+                {
+                    yield return CoroutineShowDialogue("CH2_CARRYOVER_WAGON_BONUS_ZERO");
+                }
             }
         }
 
@@ -1351,7 +1358,7 @@ namespace JimeMods
 
         public static void OnEnemyGroupDefeated(EnemyGroup group, bool forceDelete)
         {
-            if (forceDelete || group == null || string.IsNullOrEmpty(group.UniqueNameKey))
+            if (group == null || (forceDelete && group.CurrentHealth > 0) || string.IsNullOrEmpty(group.UniqueNameKey))
             {
                 return;
             }
@@ -2302,7 +2309,7 @@ namespace JimeMods
                 }
             }
 
-            int selectedIndex = 0;
+            int selectedIndex = -1;
             bool done = false;
             MessagePopup dialog = SingletonBehaviour<UI_Game>.Instance.MessageDialog;
             while (dialog.IsShowingMessage) yield return null;
@@ -2323,7 +2330,7 @@ namespace JimeMods
                 packet,
                 default(PopupOptions),
                 portraits,
-                delegate { return true; },
+                delegate { return selectedIndex >= 0; },
                 delegate(bool wasSkipped) { done = true; dialog.Close(false, null); },
                 delegate(int idx) { selectedIndex = idx; },
                 canSkip: false);
