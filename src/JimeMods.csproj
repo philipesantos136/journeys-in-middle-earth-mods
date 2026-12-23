@@ -29,6 +29,7 @@
   <ItemGroup>
     <Compile Include="..\runtime\ModPreferences.cs" Link="ModPreferences.cs" />
     <Compile Include="..\runtime\MapTopologyRules.cs" Link="MapTopologyRules.cs" />
+    <Compile Include="..\runtime\CameraDragRules.cs" Link="CameraDragRules.cs" />
     <Compile Include="..\runtime\Chapter1Rules.cs" Link="Chapter1Rules.cs" />
     <Compile Include="..\runtime\Chapter2Rules.cs" Link="Chapter2Rules.cs" />
     <Compile Include="..\runtime\MissionSelectorRules.cs" Link="MissionSelectorRules.cs" />

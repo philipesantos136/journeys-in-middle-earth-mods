@@ -1428,25 +1428,33 @@ namespace JimeMods
             {
                 return;
             }
+            List<Tile> allTiles = new List<Tile>(map.SectionCount);
             List<Tile> visibleTiles = new List<Tile>(map.SectionCount);
             for (int i = 0; i < map.SectionCount; i++)
             {
                 Section sec = map.Sections[i];
                 if (sec == null || sec.Tiles == null) continue;
-                if (isSectionRevealed != null && !isSectionRevealed(sec.Id)) continue;
+                bool revealed = (isSectionRevealed == null || isSectionRevealed(sec.Id));
                 for (int t = 0; t < sec.TileCount; t++)
                 {
-                    if (sec.Tiles[t] != null)
+                    Tile tile = sec.Tiles[t];
+                    if (tile == null) continue;
+                    allTiles.Add(tile);
+                    if (revealed)
                     {
-                        visibleTiles.Add(sec.Tiles[t]);
+                        visibleTiles.Add(tile);
                     }
                 }
             }
+            // Igual ao comportamento oficial (Adventure.cs:297): SetGlobalBounds cobre todo o mapa (incluindo nevoa)
+            // para impedir que ConstrainToBounds/SpringPositionNew freie o arraste nas bordas das pecas abertas.
+            if (allTiles.Count > 0)
+            {
+                SingletonBehaviour<MapTileManager>.Instance.SetGlobalBounds(MapTileManager.CalculateBounds(allTiles));
+            }
             if (visibleTiles.Count > 0)
             {
-                Bounds b = MapTileManager.CalculateBounds(visibleTiles);
-                SingletonBehaviour<MapTileManager>.Instance.SetGlobalBounds(b);
-                SingletonBehaviour<MapTileManager>.Instance.SetVisibleBounds(b);
+                SingletonBehaviour<MapTileManager>.Instance.SetVisibleBounds(MapTileManager.CalculateBounds(visibleTiles));
             }
         }
 
