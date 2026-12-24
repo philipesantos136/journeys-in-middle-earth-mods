@@ -222,10 +222,35 @@ if (!$pickMatch.Success -or $pickMatch.Groups['body'].Value -notmatch 'preferred
     Add-Failure 'CustomMissionEngine.PickExploredSpawnSpace must validate preferredSpace.Tile.IsVisible'
 }
 $selectorModalPath = Join-Path $srcRoot 'MissionSelectorModal.cs'
-if (Test-Path $selectorModalPath) {
+if ($selectorModalPath -and (Test-Path $selectorModalPath)) {
     $selectorModalCode = Strip-Comments (Get-Content -Raw -Encoding UTF8 $selectorModalPath)
     if ($selectorModalCode -notmatch 'Chapter3Localization\.RegisterAll\s*\(\s*\)') {
         Add-Failure 'MissionSelectorModal.cs must call Chapter3Localization.RegisterAll()'
+    }
+}
+
+# 10. Guardrails contra escuridao sobre escuridao impressa e tokens fora do hex
+$nonOverlapMatch = [regex]::Match($engineCode, 'public static Vector3 ComputeNonOverlappingPosition\([\s\S]*?\)\s*\{(?<body>[\s\S]*?)\r?\n        \}')
+if (!$nonOverlapMatch.Success) {
+    Add-Failure 'CustomMissionEngine.ComputeNonOverlappingPosition not found'
+} else {
+    $noBody = $nonOverlapMatch.Groups['body'].Value
+    if ($nonOverlapMatch.Value -notmatch 'excludePrintedDarkness') {
+        Add-Failure 'ComputeNonOverlappingPosition must accept excludePrintedDarkness'
+    }
+    if ($noBody -notmatch 'sp\.HasDarkness') {
+        Add-Failure 'ComputeNonOverlappingPosition must check sp.HasDarkness'
+    }
+    if ($noBody -match '\b0\.95f\b|\b1\.25f\b') {
+        Add-Failure 'ComputeNonOverlappingPosition must NOT use oversized radial offsets 0.95f/1.25f (> hex apothem 0.871)'
+    }
+}
+foreach ($ctrlPair in @(@{ Name = 'Chapter2Controller.cs'; Path = $ch2Path }, @{ Name = 'Chapter3Controller.cs'; Path = $ch3Path })) {
+    if (Test-Path $ctrlPair.Path) {
+        $cc = Strip-Comments (Get-Content -Raw -Encoding UTF8 $ctrlPair.Path)
+        if ($cc -notmatch 'excludePrintedDarkness\s*:\s*nodeType\s*==\s*GameNodeTypes\.Darkness') {
+            Add-Failure "$($ctrlPair.Name) must pass excludePrintedDarkness: nodeType == GameNodeTypes.Darkness"
+        }
     }
 }
 

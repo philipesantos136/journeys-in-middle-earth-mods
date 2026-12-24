@@ -2066,7 +2066,8 @@ namespace JimeMods
                 tile,
                 spaceIndex,
                 isLargeTerrain: nodeType == GameNodeTypes.Terrain,
-                out space);
+                out space,
+                excludePrintedDarkness: nodeType == GameNodeTypes.Darkness);
             if (space == null)
             {
                 return null;

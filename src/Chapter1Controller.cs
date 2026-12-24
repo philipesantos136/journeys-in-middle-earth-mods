@@ -2836,8 +2836,15 @@ namespace JimeMods
                 return null;
             }
 
+            bool isThreat = Chapter1Rules.IsExteriorThreatTokenId(uniqueId);
+            GameNodeTypes nodeType = isThreat ? GameNodeTypes.Threat : GameNodeTypes.Encounter;
             TileSpace space;
-            Vector3 pos = CustomMissionEngine.ComputeNonOverlappingPosition(tile, spaceIndex, isLargeTerrain: false, out space);
+            Vector3 pos = CustomMissionEngine.ComputeNonOverlappingPosition(
+                tile,
+                spaceIndex,
+                isLargeTerrain: false,
+                out space,
+                excludePrintedDarkness: nodeType == GameNodeTypes.Darkness);
             if (space == null)
             {
                 return null;
@@ -2849,8 +2856,7 @@ namespace JimeMods
 
             GameNode node = go.AddComponent<GameNode>();
             node.Space = space;
-            bool isThreat = Chapter1Rules.IsExteriorThreatTokenId(uniqueId);
-            node.NodeType = isThreat ? GameNodeTypes.Threat : GameNodeTypes.Encounter;
+            node.NodeType = nodeType;
             node.Token3DType = tokenType;
             node.UniqueTokenId = uniqueId;
             if (space.Node == null)

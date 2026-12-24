@@ -949,7 +949,8 @@ namespace JimeMods
             Tile tile,
             int preferredSpaceIndex,
             bool isLargeTerrain,
-            out TileSpace chosenSpace)
+            out TileSpace chosenSpace,
+            bool excludePrintedDarkness = false)
         {
             chosenSpace = null;
             if (tile == null || tile.Spaces == null || tile.Spaces.Length == 0)
@@ -961,6 +962,7 @@ namespace JimeMods
             List<bool> existingIsTerrain = new List<bool>(8);
             Dictionary<TileSpace, int> spaceNodeCounts = new Dictionary<TileSpace, int>();
             Dictionary<TileSpace, bool> spaceHasTerrain = new Dictionary<TileSpace, bool>();
+            Dictionary<TileSpace, bool> spaceHasDarknessNode = new Dictionary<TileSpace, bool>();
 
             GameNode[] allNodes = UnityEngine.Object.FindObjectsOfType<GameNode>(true);
             if (allNodes != null)
@@ -983,6 +985,10 @@ namespace JimeMods
                     {
                         spaceHasTerrain[n.Space] = true;
                     }
+                    if (n.NodeType == GameNodeTypes.Darkness)
+                    {
+                        spaceHasDarknessNode[n.Space] = true;
+                    }
                 }
             }
 
@@ -993,6 +999,9 @@ namespace JimeMods
                 int idx = (startIdx + offset) % spaceLen;
                 TileSpace sp = tile.Spaces[idx];
                 if (sp == null) continue;
+                bool hasDarkNode;
+                spaceHasDarknessNode.TryGetValue(sp, out hasDarkNode);
+                if (excludePrintedDarkness && (sp.HasDarkness || hasDarkNode)) continue;
                 int cnt;
                 spaceNodeCounts.TryGetValue(sp, out cnt);
                 if (cnt == 0)
@@ -1004,30 +1013,49 @@ namespace JimeMods
                 }
             }
 
-            // Priority 2: todos os espacos ja tem >=1 no — testa centros de hexes e offsets radiais evitando terrenos 3D grandes.
+            // Priority 2: todos os espacos elegiveis ja tem >=1 no — usa apenas pontos internos ao TileSpace
+            // (centros de hexes, NodePosition, pontos medios entre hexes adjacentes e micro-offsets de 0.28f < apotema 0.871).
             float bestScore = float.NegativeInfinity;
-            TileSpace bestSpace = tile.Spaces[startIdx];
-            Vector3 bestPos = bestSpace != null
-                ? (bestSpace.NodePosition != null ? bestSpace.NodePosition.position : bestSpace.GetCenterPosition())
-                : tile.transform.position;
+            TileSpace bestSpace = null;
+            Vector3 bestPos = tile.transform.position;
 
-            float[] radii = new float[] { 0.95f, 1.25f };
             for (int s = 0; s < spaceLen; s++)
             {
                 TileSpace sp = tile.Spaces[s];
                 if (sp == null) continue;
+                bool hasDarkNode;
+                spaceHasDarknessNode.TryGetValue(sp, out hasDarkNode);
+                if (excludePrintedDarkness && (sp.HasDarkness || hasDarkNode)) continue;
                 int spCount;
                 spaceNodeCounts.TryGetValue(sp, out spCount);
                 bool hasTerr;
                 spaceHasTerrain.TryGetValue(sp, out hasTerr);
 
-                List<Vector3> anchors = new List<Vector3>(4);
+                List<Vector3> anchors = new List<Vector3>(6);
                 if (sp.Hexes != null && sp.Hexes.Length > 0)
                 {
                     for (int h = 0; h < sp.Hexes.Length; h++)
                     {
                         if (sp.Hexes[h] != null) anchors.Add(sp.Hexes[h].transform.position);
                     }
+                    for (int h = 0; h < sp.Hexes.Length; h++)
+                    {
+                        if (sp.Hexes[h] == null) continue;
+                        Vector3 pa = sp.Hexes[h].transform.position;
+                        for (int h2 = h + 1; h2 < sp.Hexes.Length; h2++)
+                        {
+                            if (sp.Hexes[h2] == null) continue;
+                            Vector3 pb = sp.Hexes[h2].transform.position;
+                            if (Vector2.Distance(new Vector2(pa.x, pa.y), new Vector2(pb.x, pb.y)) <= 1.95f)
+                            {
+                                ScoreNonOverlappingCandidate((pa + pb) * 0.5f, sp, spCount, hasTerr, isLargeTerrain, true, existingPos, existingIsTerrain, ref bestScore, ref bestSpace, ref bestPos);
+                            }
+                        }
+                    }
+                }
+                if (sp.NodePosition != null)
+                {
+                    ScoreNonOverlappingCandidate(sp.NodePosition.position, sp, spCount, hasTerr, isLargeTerrain, true, existingPos, existingIsTerrain, ref bestScore, ref bestSpace, ref bestPos);
                 }
                 if (anchors.Count == 0)
                 {
@@ -1038,20 +1066,21 @@ namespace JimeMods
                 {
                     Vector3 anchor = anchors[a];
                     ScoreNonOverlappingCandidate(anchor, sp, spCount, hasTerr, isLargeTerrain, true, existingPos, existingIsTerrain, ref bestScore, ref bestSpace, ref bestPos);
-                    for (int r = 0; r < radii.Length; r++)
+                    const float microRadius = 0.28f;
+                    for (int k = 0; k < 6; k++)
                     {
-                        float rad = radii[r];
-                        for (int k = 0; k < 6; k++)
-                        {
-                            float angle = k * (Mathf.PI / 3f);
-                            Vector3 offsetPos = anchor + new Vector3(Mathf.Cos(angle) * rad, Mathf.Sin(angle) * rad, 0f);
-                            ScoreNonOverlappingCandidate(offsetPos, sp, spCount, hasTerr, isLargeTerrain, false, existingPos, existingIsTerrain, ref bestScore, ref bestSpace, ref bestPos);
-                        }
+                        float angle = k * (Mathf.PI / 3f);
+                        Vector3 offsetPos = anchor + new Vector3(Mathf.Cos(angle) * microRadius, Mathf.Sin(angle) * microRadius, 0f);
+                        ScoreNonOverlappingCandidate(offsetPos, sp, spCount, hasTerr, isLargeTerrain, false, existingPos, existingIsTerrain, ref bestScore, ref bestSpace, ref bestPos);
                     }
                 }
             }
 
             chosenSpace = bestSpace;
+            if (chosenSpace == null)
+            {
+                return tile.transform.position;
+            }
             bestPos.z = -0.05f;
             return bestPos;
         }
@@ -1090,7 +1119,7 @@ namespace JimeMods
                         - spNodeCount * 1.5f
                         + (spHasTerrain ? -8.0f : 2.0f)
                         + (isHexCenter ? 1.2f : 0f);
-            if (score > bestScore)
+            if (bestSpace == null || score > bestScore)
             {
                 bestScore = score;
                 bestSpace = sp;
